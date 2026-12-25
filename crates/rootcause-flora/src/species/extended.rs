@@ -942,7 +942,7 @@ fn generate_lawn_grass(params: &TreeParams) -> GeneratedFlora {
             rings.push((pc, s_rot, n_rot, t));
         }
         for &(pc, s_rot, n_rot, t) in &rings {
-            let hw = w0 * (1.0 - t * 0.88);
+            let hw = w0 * (1.0 - t).powf(0.65);   // pointed turf-blade tip
             let col = b_base.lerp(b_tip, t);
             let ridge = hw * 0.40;
             let j = [tuft_id as u16, 0, 0, 0];
@@ -1109,7 +1109,7 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
             rings.push((pc, s_rot, n_rot, t));
         }
         for &(pc, s_rot, n_rot, t) in &rings {
-            let hw = w0 * (1.0 - t * 0.90);
+            let hw = w0 * (1.0 - t).powf(0.65);   // pointed grass-blade tip
             let col = b_base.lerp(b_tip, t);
             let ridge = hw * 0.45;
             let j = [tuft_id as u16, 0, 0, 0];
