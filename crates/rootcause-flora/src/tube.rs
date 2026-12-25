@@ -139,7 +139,7 @@ fn mesh_chain(
     // whole stem/arm and enough radial segments to resolve every lobe.
     let flute_whole = style.root_flute_amp > 0.0 && style.root_flute_lobes >= 10.0;
     let radial_segs: usize = if flute_whole {
-        (style.root_flute_lobes as usize * 2).max(16)
+        (style.root_flute_lobes as usize * 4).max(16)
     } else if first.order == 0 && !first.is_petiole {
         12
     } else if first.order == 1 {

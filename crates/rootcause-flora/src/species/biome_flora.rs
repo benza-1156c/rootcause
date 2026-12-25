@@ -653,7 +653,7 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
             upper_color: [0.075, 0.135, 0.055],
             transition_start: 0.1,
             transition_end: 0.9,
-            root_flute_amp: 0.16,
+            root_flute_amp: 0.20,
             root_flute_lobes: 12.0,
             ring_ridge_amp: 0.02,
             ring_ridge_freq: 18.0,
