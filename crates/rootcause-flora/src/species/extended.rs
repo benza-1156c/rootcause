@@ -154,13 +154,18 @@ fn build_standard_tree_mesh(
                 + base_fwd * rng.range_f32(off_f.0, off_f.1)
                 + up * rng.range_f32(-off_u, off_u))
                 * size;
-            let sz_c = (size * rng.range_f32(if inner { 0.68 } else { 0.80 }, if inner { 0.92 } else { 1.08 }))
+            let sz_c = (size * rng.range_f32(if inner { 0.64 } else { 0.76 }, if inner { 0.90 } else { 1.04 }))
                 .min(if conifer { 1.02 } else { 1.15 });
+            // random roll around the card forward axis: breaks the repeated
+            // upright card orientation so canopy silhouettes read leafier
+            let roll = rng.range_f32(-0.85, 0.85);
+            let cross_up = fwd_c.cross(up_c).normalize_or_zero();
+            let up_roll = (up_c * roll.cos() + cross_up * roll.sin()).normalize_or_zero();
             append_folded_spray_card(
                 &mut fol_prim,
                 pos + offset,
                 fwd_c,
-                up_c,
+                up_roll,
                 sz_c * 1.12,
                 sz_c * rng.range_f32(0.88, 1.08),
                 sz_c * 0.18,

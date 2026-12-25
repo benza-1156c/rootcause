@@ -653,13 +653,77 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
             upper_color: [0.075, 0.135, 0.055],
             transition_start: 0.1,
             transition_end: 0.9,
-            root_flute_amp: 0.20,
-            root_flute_lobes: 12.0,
+            root_flute_amp: 0.24,
+            root_flute_lobes: 14.0,
             ring_ridge_amp: 0.02,
             ring_ridge_freq: 18.0,
         },
         target_h,
     );
+    // Spine clusters at areoles along the rib crests: pale straw needle fans
+    // break the smooth extruded-tube silhouette and give the rib rows real
+    // surface detail (each areole 5 thin spines, 1 triangle each).
+    mesh.materials.push(MaterialSpec {
+        name: "saguaro_spines".to_string(),
+        base_color: [0.60, 0.52, 0.30, 1.0],
+        roughness: 0.72,
+        metallic: 0.0,
+        alpha_mode: AlphaMode::Opaque,
+        double_sided: true,
+        texture_index: None,
+    });
+    let mut spine_prim = MeshPrimitive::new("saguaro_spines", 1, true);
+    let ribs = 14usize;
+    for seg in &segments {
+        let d = seg.end - seg.start;
+        let len = d.length();
+        if len < 1e-4 {
+            continue;
+        }
+        let axis = d / len;
+        let up_ref = if axis.z.abs() < 0.9 { Vec3::Z } else { Vec3::X };
+        let mut u = axis.cross(up_ref).normalize_or_zero();
+        if u.length_squared() < 0.1 {
+            u = Vec3::X;
+        }
+        let v = axis.cross(u).normalize_or_zero();
+        let n_areoles = ((len / 0.20).round() as usize).clamp(1, 4);
+        for a in 0..n_areoles {
+            let t = (a as f32 + 0.5) / n_areoles as f32;
+            let center = seg.start + d * t;
+            let r = seg.r_base + (seg.r_tip - seg.r_base) * t;
+            let rc = r * 1.19;
+            for k in 0..ribs {
+                let th = (k as f32 / ribs as f32) * TAU + 0.16;
+                let radial = (u * th.cos() + v * th.sin()).normalize_or_zero();
+                let base = center + radial * rc;
+                let tang = axis.cross(radial).normalize_or_zero();
+                for _s in 0..5usize {
+                    let a2 = rng.range_f32(0.0, TAU);
+                    let tilt = rng.range_f32(0.35, 1.05);
+                    let dir = (radial
+                        + tang * (a2.cos() * tilt * 0.55)
+                        + axis * (a2.sin() * tilt * 0.45 + 0.22))
+                        .normalize_or_zero();
+                    let slen = rng.range_f32(0.028, 0.050) * (target_h / 4.5).max(0.65);
+                    let mut side = dir.cross(radial).normalize_or_zero();
+                    if side.length_squared() < 0.1 {
+                        side = Vec3::X;
+                    }
+                    let hw = 0.0032;
+                    let b = spine_prim.vertices.len() as u32;
+                    let sv = rng.range_f32(0.82, 1.0);
+                    let col = [sv, sv * 0.92, sv * 0.74, 1.0];
+                    let j = [seg.id as u16, 0, 0, 0];
+                    let wt = [1.0, 0.0, 0.0, 0.0];
+                    spine_prim.vertices.push(Vertex::new(base - side * hw, radial, [0.0, 0.0], col, j, wt));
+                    spine_prim.vertices.push(Vertex::new(base + side * hw, radial, [1.0, 0.0], col, j, wt));
+                    spine_prim.vertices.push(Vertex::new(base + dir * slen, radial, [0.5, 1.0], col, j, wt));
+                    spine_prim.indices.extend_from_slice(&[b, b + 1, b + 2]);
+                }
+            }
+        }
+    }
     let wood_manifold = audit_manifold(&wood_prim.vertices, &wood_prim.indices);
     let skeleton = BotanicalSkeleton {
         species: params.species,
@@ -668,6 +732,7 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
         segments,
     };
     mesh.primitives.push(wood_prim);
+    mesh.primitives.push(spine_prim);
     let floating_leaves = audit_floating_leaves(&mesh, &skeleton, 1.6);
     GeneratedFlora {
         skeleton,
@@ -794,21 +859,26 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
 
     let mut blade_prim = MeshPrimitive::new("joshua_blades", 1, true);
     for &(seg_id, tip, _, rscale) in &rosette_tips {
-        let spike_len = target_h * 0.22 * rscale;
-        let count = (22.0 + 14.0 * rscale) as usize;
-        let rosette_tint = rng.range_f32(0.86, 1.14);
+        let spike_len = target_h * 0.26 * rscale;
+        let count = (16.0 + 16.0 * rscale) as usize;
+        let rosette_tint = rng.range_f32(0.82, 1.18);
         for s in 0..count {
-            let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.15, 0.15);
-            let elev = rng.range_f32(-0.35, 1.25);
+            // irregular bayonet clusters: random gaps (sparse blades) and
+            // wider angular jitter so rosettes are not uniform aloe balls
+            if rng.next_u64() % 100 < 14 {
+                continue;
+            }
+            let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.42, 0.42);
+            let elev = rng.range_f32(-0.50, 1.02);
             let dir = Vec3::new(theta.cos() * elev.cos(), theta.sin() * elev.cos(), elev.sin()).normalize();
             let side = dir.cross(Vec3::Z).normalize_or_zero();
             let side = if side.length_squared() > 0.1 { side } else { Vec3::X };
             let nrm = side.cross(dir).normalize_or_zero();
             // layered rosette: drooping outer blades longer, upright inner
             // blades shorter -> reads as a rosette instead of a starburst
-            let layer = 1.05 - 0.40 * ((elev + 0.35) / 1.60).clamp(0.0, 1.0);
-            let blen = spike_len * layer * rng.range_f32(0.85, 1.12);
-            let hw = blen * 0.085;
+            let layer = 1.08 - 0.46 * ((elev + 0.50) / 1.55).clamp(0.0, 1.0);
+            let blen = spike_len * layer * rng.range_f32(0.68, 1.22);
+            let hw = blen * rng.range_f32(0.050, 0.072);
             let base_v = blade_prim.vertices.len() as u32;
             let j = [seg_id as u16, 0, 0, 0];
             let wt = [1.0, 0.0, 0.0, 0.0];
@@ -839,15 +909,18 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
             ]);
         }
         // dead-leaf skirt under each rosette (drooping brown bayonets)
-        for s in 0..10usize {
-            let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.2, 0.2);
-            let elev = rng.range_f32(-1.0, -0.35);
+        for s in 0..8usize {
+            if rng.next_u64() % 100 < 15 {
+                continue;
+            }
+            let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.35, 0.35);
+            let elev = rng.range_f32(-1.0, -0.30);
             let dir = Vec3::new(theta.cos() * elev.cos(), theta.sin() * elev.cos(), elev.sin()).normalize();
             let side = dir.cross(Vec3::Z).normalize_or_zero();
             let side = if side.length_squared() > 0.1 { side } else { Vec3::X };
             let nrm = side.cross(dir).normalize_or_zero();
-            let sl = spike_len * 0.90;
-            let hw = sl * 0.085;
+            let sl = spike_len * rng.range_f32(0.60, 0.95);
+            let hw = sl * 0.065;
             let base_v = blade_prim.vertices.len() as u32;
             let j = [seg_id as u16, 0, 0, 0];
             let wt = [1.0, 0.0, 0.0, 0.0];
