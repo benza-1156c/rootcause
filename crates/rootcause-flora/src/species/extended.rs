@@ -937,12 +937,18 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
         let segs = 5usize;
         let base_v = blade_prim.vertices.len() as u32;
         let twist_total = rng.range_f32(-0.55, 0.55);
+        // shading normal hint: up + outward along the blade arch (same lighting
+        // response as a flat blade, independent of the fold orientation)
+        let hint = (Vec3::Z * 0.72 + dir * 0.68).normalize();
         let mut rings: Vec<(Vec3, Vec3, Vec3, f32)> = Vec::with_capacity(segs + 1);
         for s in 0..=segs {
             let t = s as f32 / segs as f32;
             let pc = p0 * (1.0 - t).powi(2) + p1 * (2.0 * (1.0 - t) * t) + p2 * (t * t);
             let tan = ((p1 - p0) * (2.0 * (1.0 - t)) + (p2 - p1) * (2.0 * t)).normalize_or_zero();
-            let n0 = tan.cross(side).normalize_or_zero();
+            let mut n0 = tan.cross(side).normalize_or_zero();
+            if n0.dot(hint) < 0.0 {
+                n0 = -n0;
+            }
             let a = twist_total * t;
             let s_rot = (side * a.cos() + n0 * a.sin()).normalize_or_zero();
             let n_rot = (n0 * a.cos() - side * a.sin()).normalize_or_zero();
@@ -954,12 +960,12 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
             let ridge = hw * 0.45;
             let j = [tuft_id as u16, 0, 0, 0];
             let w = [1.0, 0.0, 0.0, 0.0];
-            let edge_col = col * 0.86;
-            let mid_col = (col * 1.06).min(Vec3::ONE);
-            let n_l = (n_rot - s_rot * 0.55).normalize_or_zero();
-            let n_r = (n_rot + s_rot * 0.55).normalize_or_zero();
+            let edge_col = col * 0.88;
+            let mid_col = (col * 1.05).min(Vec3::ONE);
+            let n_l = (hint - s_rot * 0.40).normalize_or_zero();
+            let n_r = (hint + s_rot * 0.40).normalize_or_zero();
             blade_prim.vertices.push(Vertex::new(pc - s_rot * hw, n_l, [0.0, t], [edge_col.x, edge_col.y, edge_col.z, 1.0], j, w));
-            blade_prim.vertices.push(Vertex::new(pc + n_rot * ridge, n_rot, [0.5, t], [mid_col.x, mid_col.y, mid_col.z, 1.0], j, w));
+            blade_prim.vertices.push(Vertex::new(pc + n_rot * ridge, hint, [0.5, t], [mid_col.x, mid_col.y, mid_col.z, 1.0], j, w));
             blade_prim.vertices.push(Vertex::new(pc + s_rot * hw, n_r, [1.0, t], [edge_col.x, edge_col.y, edge_col.z, 1.0], j, w));
         }
         for s in 0..segs {
