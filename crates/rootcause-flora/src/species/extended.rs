@@ -109,10 +109,12 @@ fn build_standard_tree_mesh(
         let up = side.cross(base_fwd).normalize_or_zero();
 
         // conifers: 5 smaller pads tilted more steeply up/down so whorls read
-        // as drooping boughs; broadleaf: 8 smaller overlapping clusters per
-        // tip so big flat card planes do not show as seams across the canopy
-        let n_cards = if conifer { 5usize } else { 10usize };
+        // as drooping boughs; broadleaf: 14 overlapping clusters per tip:
+        // 6 smaller darker inner cards give the crown interior depth and
+        // 8 brighter outer cards keep the sunlit leaf silhouette
+        let n_cards = if conifer { 5usize } else { 14usize };
         for cl in 0..n_cards {
+            let inner = !conifer && cl < 6;
             let t = rng.next_f32();
             let base_tint = [
                 card_tint_a[0] + (card_tint_b[0] - card_tint_a[0]) * t,
@@ -120,8 +122,13 @@ fn build_standard_tree_mesh(
                 card_tint_a[2] + (card_tint_b[2] - card_tint_a[2]) * t,
             ];
             // per-card hue/value jitter (cool->warm) so each leaf cluster in a
-            // canopy differs instead of one flat painted colour
-            let jit = rng.range_f32(0.84, 1.14);
+            // canopy differs instead of one flat painted colour; inner cards
+            // sit in shade (darker) to give the crown interior volume
+            let jit = if inner {
+                rng.range_f32(0.56, 0.84)
+            } else {
+                rng.range_f32(0.86, 1.16)
+            };
             let warm = rng.range_f32(-0.05, 0.07);
             let tint = [
                 (base_tint[0] * jit * (1.0 + warm)).clamp(0.0, 1.0),
@@ -138,6 +145,8 @@ fn build_standard_tree_mesh(
                 .normalize_or_zero();
             let (off_s, off_f, off_u) = if conifer {
                 (0.14, (-0.14, 0.08), 0.12)
+            } else if inner {
+                (0.07, (-0.07, 0.04), 0.07)
             } else {
                 (0.16, (-0.14, 0.08), 0.12)
             };
@@ -145,7 +154,8 @@ fn build_standard_tree_mesh(
                 + base_fwd * rng.range_f32(off_f.0, off_f.1)
                 + up * rng.range_f32(-off_u, off_u))
                 * size;
-            let sz_c = (size * rng.range_f32(0.78, 1.06)).min(if conifer { 1.02 } else { 1.15 });
+            let sz_c = (size * rng.range_f32(if inner { 0.68 } else { 0.80 }, if inner { 0.92 } else { 1.08 }))
+                .min(if conifer { 1.02 } else { 1.15 });
             append_folded_spray_card(
                 &mut fol_prim,
                 pos + offset,
