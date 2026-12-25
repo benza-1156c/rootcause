@@ -905,7 +905,7 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
     let wind_ang = rng.range_f32(0.0, TAU);
     let wind_dir = Vec3::new(wind_ang.cos(), wind_ang.sin(), 0.0);
 
-    let blade_count = 150usize;
+    let blade_count = 130usize;
     let base_col = Vec3::new(0.22, 0.34, 0.11);
     let tip_col = match params.season {
         Season::Autumn | Season::Winter => Vec3::new(0.72, 0.60, 0.26),
@@ -915,17 +915,17 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
 
     for b in 0..blade_count {
         let center = centers[b % n_tufts];
-        let ang = (b as f32 * 2.399_963) + rng.range_f32(-0.55, 0.55);
+        let ang = (b as f32 * 2.399_963) + rng.range_f32(-0.38, 0.38);
         let raw_dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
         let dir = (raw_dir * 0.76 + wind_dir * 0.30).normalize_or_zero();
         let side = Vec3::new(-dir.y, dir.x, 0.0);
         let rad = target_h * rng.range_f32(0.02, 0.28);
         let p0 = center + raw_dir * rad + Vec3::new(0.0, 0.0, 0.01);
         let h = target_h * rng.range_f32(0.48, 1.24);
-        let reach = h * rng.range_f32(0.52, 1.05);
-        let p1 = p0 + dir * (reach * 0.45) + Vec3::new(0.0, 0.0, h * 0.90);
-        let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, h * rng.range_f32(0.18, 0.52));
-        let w0 = target_h * rng.range_f32(0.032, 0.052);
+        let reach = h * rng.range_f32(0.34, 0.72);
+        let p1 = p0 + dir * (reach * 0.45) + Vec3::new(0.0, 0.0, h * 0.95);
+        let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, h * rng.range_f32(0.28, 0.60));
+        let w0 = target_h * rng.range_f32(0.020, 0.032);
         // 35% dry warm golden straw blades blended organically into fresh sunlit green blades
         let dry_mix = if b % 3 == 0 { rng.range_f32(0.42, 0.85) } else { rng.range_f32(0.0, 0.24) };
         let shade = rng.range_f32(0.72, 1.30);
