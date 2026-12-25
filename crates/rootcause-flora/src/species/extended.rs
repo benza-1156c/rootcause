@@ -1073,9 +1073,9 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
     let base_col = Vec3::new(0.26, 0.28, 0.12);
     let tip_col = match params.season {
         Season::Autumn | Season::Winter => Vec3::new(0.76, 0.60, 0.26),
-        _ => Vec3::new(0.62, 0.56, 0.22),
+        _ => Vec3::new(0.40, 0.54, 0.20),
     };
-    let straw_col = Vec3::new(0.84, 0.68, 0.30);
+    let straw_col = Vec3::new(0.78, 0.66, 0.32);
 
     for b in 0..blade_count {
         let center = centers[b % n_tufts];
