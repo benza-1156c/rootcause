@@ -234,19 +234,19 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
     if species == EuropeanLarch {
         // Larch spur shoots: denser needle rosettes (coverage 25% -> ~50%) so
         // autumn larches read as foliage, not bare poles with detached cards.
-        for i in 0..10 {
-            let t = (i as f32 + 0.7) / 11.;
+        for i in 0..12 {
+            let t = (i as f32 + 0.7) / 13.;
             let spur = base.lerp(tip, t) + Vec2::new(if i % 2 == 0 { -5. } else { 5. }, 2.);
             canvas.twig(base.lerp(tip, t), spur, 1.);
-            for k in 0..46 {
-                let a = k as f32 * TAU / 46. + rng.range_f32(-0.10, 0.10);
+            for k in 0..60 {
+                let a = k as f32 * TAU / 60. + rng.range_f32(-0.10, 0.10);
                 let reach = rng.range_f32(24., 38.) * (0.65 + 0.35 * (PI * t).sin());
                 let direction = Vec2::from_angle(a) * Vec2::new(1., 0.65) + Vec2::Y * 0.48;
                 canvas.paint(
                     Blade::Needle,
                     spur,
                     spur + direction * reach,
-                    2.0,
+                    2.3,
                     rng.range_f32(0.8, 1.15),
                 );
             }
