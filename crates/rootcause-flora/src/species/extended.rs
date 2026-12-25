@@ -498,10 +498,10 @@ fn generate_japanese_maple(params: &TreeParams) -> GeneratedFlora {
         );
 
         // Layered horizontal umbrella tiers off each arm
-        for sub in 0..6usize {
-            let sub_ang = base_ang + (sub as f32 - 2.5) * 0.38 + rng.range_f32(-0.12, 0.12);
+        for sub in 0..7usize {
+            let sub_ang = base_ang + (sub as f32 - 3.0) * 0.34 + rng.range_f32(-0.12, 0.12);
             let sdir = Vec3::new(sub_ang.cos(), sub_ang.sin(), 0.0);
-            let anchor = p1.lerp(p2, 0.28 + 0.72 * (sub as f32 / 5.0));
+            let anchor = p1.lerp(p2, 0.24 + 0.76 * (sub as f32 / 6.0));
             let s_len = target_h * rng.range_f32(0.24, 0.38);
             let stip = anchor + sdir * s_len + Vec3::new(0.0, 0.0, rng.range_f32(0.02, 0.16) * target_h);
             // Every tier anchor lies on the upper arm segment `p1 -> p2`, so it
@@ -517,10 +517,11 @@ fn generate_japanese_maple(params: &TreeParams) -> GeneratedFlora {
                 false,
                 1.6,
             );
-            let pad = (target_h * 0.22).clamp(0.45, 1.35);
+            let pad = (target_h * 0.26).clamp(0.50, 1.50);
             tips.push((id3, stip, (sdir + Vec3::Z * 0.25).normalize(), pad));
             tips.push((id3, anchor.lerp(stip, 0.58), (sdir + Vec3::Z * 0.35).normalize(), pad * 0.85));
             tips.push((id3, anchor.lerp(stip, 0.30), (sdir + Vec3::Z * 0.42).normalize(), pad * 0.78));
+            tips.push((id3, anchor.lerp(stip, 0.80), (sdir + Vec3::Z * 0.18).normalize(), pad * 0.72));
         }
     }
 

@@ -165,31 +165,38 @@ fn leafy_spray(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determinis
 }
 
 fn maple(canvas: &mut Canvas, rng: &mut DeterministicRng) {
-    let fork = Vec2::new(63., 34.);
-    canvas.twig(Vec2::new(63., 0.), fork, 1.45);
-    // Opposite leaves. The blade's seven points join at an undivided palm.
-    for side in [-1., 1.] {
-        let direction = Vec2::new(side * 0.60, 0.80);
-        let palm = fork + direction * 22.;
-        canvas.twig(fork, palm, 1.);
-        canvas.paint(
-            Blade::Oval,
-            palm - direction * 4.,
-            palm + direction * 22.,
-            9.,
-            1.,
-        );
-        for lobe in -3i32..=3 {
-            let a = lobe as f32 * 0.39;
-            let dir = Vec2::from_angle(a).rotate(direction);
-            let len = (47. - 4.4 * lobe.abs() as f32) * rng.range_f32(0.95, 1.04);
+    let base = Vec2::new(63., 0.);
+    let fork = Vec2::new(63., 32.);
+    let tip = Vec2::new(64., 88.);
+    canvas.twig(base, fork, 1.45);
+    canvas.twig(fork, tip, 1.1);
+    // Three pairs of opposite palmate leaves along the shoot (fork, mid and
+    // upper) — one pair left the spray 83% see-through alpha, so canopies
+    // read as pale grey sky showing through the cards.
+    for (anchor, scale) in [(fork, 1.0f32), (fork.lerp(tip, 0.30), 0.92), (fork.lerp(tip, 0.60), 0.82), (fork.lerp(tip, 0.86), 0.70)] {
+        for side in [-1., 1.] {
+            let direction = Vec2::new(side * 0.72, 0.70);
+            let palm = anchor + direction * 20. * scale;
+            canvas.twig(anchor, palm, 1.);
             canvas.paint(
-                Blade::MapleLobe,
-                palm,
-                palm + dir * len,
-                len * 0.18,
-                0.94 + 0.025 * lobe as f32,
+                Blade::Oval,
+                palm - direction * 4. * scale,
+                palm + direction * 20. * scale,
+                9. * scale,
+                1.,
             );
+            for lobe in -3i32..=3 {
+                let a = lobe as f32 * 0.39;
+                let dir = Vec2::from_angle(a).rotate(direction);
+                let len = (46. - 4.4 * lobe.abs() as f32) * scale * rng.range_f32(0.95, 1.04);
+                canvas.paint(
+                    Blade::MapleLobe,
+                    palm,
+                    palm + dir * len,
+                    len * 0.24,
+                    0.94 + 0.025 * lobe as f32,
+                );
+            }
         }
     }
 }
