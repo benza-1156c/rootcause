@@ -790,7 +790,7 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.4, 7.5e9, 740.0, 4.1);
-    let tex = shoot_texture(SpeciesPreset::AlpineShrub, params.season, [86, 108, 56], params.seed ^ 0xC8E0);
+    let tex = shoot_texture(SpeciesPreset::CreosoteShrub, params.season, [96, 122, 62], params.seed ^ 0xC8E0);
     build_card_flora(
         "creosote_shrub",
         params,

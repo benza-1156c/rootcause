@@ -164,6 +164,31 @@ fn leafy_spray(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determinis
     canvas.paint(blade, axis(0.81), Vec2::new(70., 126.), width * 0.8, 1.07);
 }
 
+/// Creosote bush (Larrea tridentata): many small resinous olive-green
+/// leaflets in opposite pairs along a twig. The shrub previously reused the
+/// alpine-shrub needle pad (21% alpha coverage), so bushes read as sparse
+/// dark spikes; this spray covers ~40% of the card and reads as leafy scrub.
+fn creosote_spray(canvas: &mut Canvas, rng: &mut DeterministicRng) {
+    let base = Vec2::new(63., 0.);
+    let tip = Vec2::new(64., 120.);
+    canvas.twig(base, tip, 1.4);
+    for i in 0..8 {
+        let t = (i as f32 + 0.7) / 9.0;
+        let node = base.lerp(tip, t);
+        for side in [-1., 1.] {
+            let dir = Vec2::new(side * rng.range_f32(0.55, 0.95), rng.range_f32(0.35, 0.75)).normalize();
+            let start = node + dir * 2.;
+            canvas.twig(node, start, 0.8);
+            let len = 22. * (1.08 - 0.25 * t) * rng.range_f32(0.92, 1.08);
+            canvas.paint(Blade::Oval, start, start + dir * len, 7.5, rng.range_f32(0.86, 1.06));
+            let mid = start + dir * (len * 0.55);
+            let dir2 = Vec2::new(side * rng.range_f32(0.10, 0.50), rng.range_f32(0.60, 0.95)).normalize();
+            canvas.paint(Blade::Oval, mid, mid + dir2 * len * 0.55, 5.5, rng.range_f32(0.82, 1.02));
+        }
+    }
+    canvas.paint(Blade::Oval, tip - Vec2::new(0., 6.), tip + Vec2::new(0., 6.), 6.0, 1.05);
+}
+
 fn maple(canvas: &mut Canvas, rng: &mut DeterministicRng) {
     let base = Vec2::new(63., 0.);
     let fork = Vec2::new(63., 32.);
@@ -311,6 +336,7 @@ pub(crate) fn shoot_texture(
             image.twig(Vec2::new(64., 0.), start, 2.);
             image.paint(Blade::Oval, start, Vec2::new(65., 126.), 51., 1.);
         }
+        SpeciesPreset::CreosoteShrub => creosote_spray(&mut image, &mut rng),
         _ => leafy_spray(&mut image, species, &mut rng),
     }
     let name = if species == SpeciesPreset::EuropeanBeech {
