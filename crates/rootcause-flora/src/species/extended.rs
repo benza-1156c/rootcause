@@ -100,7 +100,7 @@ fn build_standard_tree_mesh(
         let side = if side.length_squared() > 0.2 { side } else { Vec3::X };
         let up = side.cross(base_fwd).normalize_or_zero();
 
-        for cl in 0..4usize {
+        for cl in 0..6usize {
             let t = rng.next_f32();
             let tint = [
                 card_tint_a[0] + (card_tint_b[0] - card_tint_a[0]) * t,
@@ -108,7 +108,7 @@ fn build_standard_tree_mesh(
                 card_tint_a[2] + (card_tint_b[2] - card_tint_a[2]) * t,
                 1.0,
             ];
-            let yaw_off = (cl as f32 * 1.57) + rng.range_f32(-0.45, 0.45);
+            let yaw_off = (cl as f32 * (TAU / 6.0)) + rng.range_f32(-0.40, 0.40);
             let fwd_c = (base_fwd * yaw_off.cos() + side * yaw_off.sin() + up * rng.range_f32(-0.22, 0.32))
                 .normalize_or_zero();
             let up_c = (Vec3::Z + side * rng.range_f32(-0.38, 0.38)).normalize_or_zero();
@@ -359,7 +359,7 @@ fn generate_silver_birch(params: &TreeParams) -> GeneratedFlora {
     }
 
     // Fine ascending limbs with gently drooping pendulous twig tips
-    let limb_count = 14usize;
+    let limb_count = 20usize;
     for k in 0..limb_count {
         let frac = 0.34 + 0.62 * (k as f32 / (limb_count - 1) as f32);
         let seg_idx = ((frac * steps as f32).floor() as usize).min(steps - 1);
@@ -399,6 +399,12 @@ fn generate_silver_birch(params: &TreeParams) -> GeneratedFlora {
         let sz = (len * 0.44).clamp(0.55, 1.55);
         tips.push((id2, tip, (horiz + Vec3::Z * 0.1).normalize(), sz));
         tips.push((id3, droop_end, Vec3::new(horiz.x * 0.3, horiz.y * 0.3, -0.95).normalize(), sz * 0.88));
+        // side twig off the mid limb so the crown is not just 2 tips per limb
+        let sgn = if k % 2 == 0 { 1.0 } else { -1.0 };
+        let side_h = Vec3::new(-horiz.y * sgn, horiz.x * sgn, 0.0);
+        let side_tip = mid + side_h * (len * 0.30) + Vec3::new(0.0, 0.0, len * 0.12);
+        let id4 = push_seg(&mut segments, Some(id1), 2, mid, side_tip, 0.011, 0.006, false, 1.0);
+        tips.push((id4, side_tip, (side_h + Vec3::Z * 0.25).normalize(), sz * 0.86));
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.5, 10.5e9, 660.0, 4.35);
@@ -492,10 +498,10 @@ fn generate_japanese_maple(params: &TreeParams) -> GeneratedFlora {
         );
 
         // Layered horizontal umbrella tiers off each arm
-        for sub in 0..4usize {
-            let sub_ang = base_ang + (sub as f32 - 1.5) * 0.48 + rng.range_f32(-0.12, 0.12);
+        for sub in 0..6usize {
+            let sub_ang = base_ang + (sub as f32 - 2.5) * 0.38 + rng.range_f32(-0.12, 0.12);
             let sdir = Vec3::new(sub_ang.cos(), sub_ang.sin(), 0.0);
-            let anchor = p1.lerp(p2, 0.35 + 0.65 * (sub as f32 / 3.0));
+            let anchor = p1.lerp(p2, 0.28 + 0.72 * (sub as f32 / 5.0));
             let s_len = target_h * rng.range_f32(0.24, 0.38);
             let stip = anchor + sdir * s_len + Vec3::new(0.0, 0.0, rng.range_f32(0.02, 0.16) * target_h);
             // Every tier anchor lies on the upper arm segment `p1 -> p2`, so it
@@ -514,6 +520,7 @@ fn generate_japanese_maple(params: &TreeParams) -> GeneratedFlora {
             let pad = (target_h * 0.22).clamp(0.45, 1.35);
             tips.push((id3, stip, (sdir + Vec3::Z * 0.25).normalize(), pad));
             tips.push((id3, anchor.lerp(stip, 0.58), (sdir + Vec3::Z * 0.35).normalize(), pad * 0.85));
+            tips.push((id3, anchor.lerp(stip, 0.30), (sdir + Vec3::Z * 0.42).normalize(), pad * 0.78));
         }
     }
 
