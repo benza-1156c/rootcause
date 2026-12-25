@@ -241,7 +241,7 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
         }
     }
     let fascicle = matches!(species, ScotsPine | AlpineShrub);
-    let count = if fascicle { 64 } else if species == NorwaySpruce { 170 } else { 108 };
+    let count = if fascicle { 64 } else if species == NorwaySpruce { 260 } else { 108 };
     for i in 0..count {
         let t = (i as f32 + 0.5) / count as f32;
         let node = base.lerp(tip, t);
@@ -260,8 +260,9 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
         for k in 0..if fascicle { 2 } else { 1 } {
             let dir = Vec2::new(side, elevation + k as f32 * 0.28).normalize();
             let projection = if species == NorwaySpruce {
-                // Needles encircle spruce shoots. Foreshorten the ones facing the viewer.
-                Vec2::new((i as f32 * 2.40).cos().abs(), 1.)
+                // Needles encircle spruce shoots. Foreshorten the ones facing the viewer
+                // (kept mild: strong foreshortening left the shoot see-through).
+                Vec2::new(0.55 + 0.45 * (i as f32 * 2.40).cos().abs(), 1.)
             } else {
                 Vec2::ONE
             };
@@ -273,7 +274,7 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
                 if species == CoastalRedwood {
                     1.9
                 } else if species == NorwaySpruce {
-                    1.8
+                    2.0
                 } else {
                     1.4
                 },
