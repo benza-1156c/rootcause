@@ -932,23 +932,41 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
         let b_base = base_col.lerp(straw_col * 0.52, dry_mix * 0.65) * shade;
         let b_tip = tip_col.lerp(straw_col, dry_mix) * shade;
 
-        let segs = 4usize;
+        // V-fold blade: 3-vertex cross-section (left edge, raised midrib, right
+        // edge) with a twist along the length so blades are not flat ribbons.
+        let segs = 5usize;
         let base_v = blade_prim.vertices.len() as u32;
+        let twist_total = rng.range_f32(-0.55, 0.55);
+        let mut rings: Vec<(Vec3, Vec3, Vec3, f32)> = Vec::with_capacity(segs + 1);
         for s in 0..=segs {
             let t = s as f32 / segs as f32;
             let pc = p0 * (1.0 - t).powi(2) + p1 * (2.0 * (1.0 - t) * t) + p2 * (t * t);
+            let tan = ((p1 - p0) * (2.0 * (1.0 - t)) + (p2 - p1) * (2.0 * t)).normalize_or_zero();
+            let n0 = tan.cross(side).normalize_or_zero();
+            let a = twist_total * t;
+            let s_rot = (side * a.cos() + n0 * a.sin()).normalize_or_zero();
+            let n_rot = (n0 * a.cos() - side * a.sin()).normalize_or_zero();
+            rings.push((pc, s_rot, n_rot, t));
+        }
+        for &(pc, s_rot, n_rot, t) in &rings {
             let hw = w0 * (1.0 - t * 0.90);
             let col = b_base.lerp(b_tip, t);
-            let nrm = (Vec3::Z * 0.72 + dir * 0.68).normalize();
+            let ridge = hw * 0.45;
             let j = [tuft_id as u16, 0, 0, 0];
             let w = [1.0, 0.0, 0.0, 0.0];
-            blade_prim.vertices.push(Vertex::new(pc - side * hw, nrm, [0.0, t], [col.x, col.y, col.z, 1.0], j, w));
-            blade_prim.vertices.push(Vertex::new(pc + side * hw, nrm, [1.0, t], [col.x, col.y, col.z, 1.0], j, w));
+            let edge_col = col * 0.86;
+            let mid_col = (col * 1.06).min(Vec3::ONE);
+            let n_l = (n_rot - s_rot * 0.55).normalize_or_zero();
+            let n_r = (n_rot + s_rot * 0.55).normalize_or_zero();
+            blade_prim.vertices.push(Vertex::new(pc - s_rot * hw, n_l, [0.0, t], [edge_col.x, edge_col.y, edge_col.z, 1.0], j, w));
+            blade_prim.vertices.push(Vertex::new(pc + n_rot * ridge, n_rot, [0.5, t], [mid_col.x, mid_col.y, mid_col.z, 1.0], j, w));
+            blade_prim.vertices.push(Vertex::new(pc + s_rot * hw, n_r, [1.0, t], [edge_col.x, edge_col.y, edge_col.z, 1.0], j, w));
         }
         for s in 0..segs {
-            let a = base_v + (s * 2) as u32;
-            let nb = a + 2;
+            let a = base_v + (s * 3) as u32;
+            let nb = a + 3;
             blade_prim.indices.extend_from_slice(&[a, a + 1, nb + 1, a, nb + 1, nb]);
+            blade_prim.indices.extend_from_slice(&[a + 1, a + 2, nb + 2, a + 1, nb + 2, nb + 1]);
         }
     }
 
