@@ -109,8 +109,10 @@ fn build_standard_tree_mesh(
         let up = side.cross(base_fwd).normalize_or_zero();
 
         // conifers: 5 smaller pads tilted more steeply up/down so whorls read
-        // as drooping boughs instead of a stack of horizontal discs
-        for cl in 0..if conifer { 5usize } else { 6usize } {
+        // as drooping boughs; broadleaf: 8 smaller overlapping clusters per
+        // tip so big flat card planes do not show as seams across the canopy
+        let n_cards = if conifer { 5usize } else { 8usize };
+        for cl in 0..n_cards {
             let t = rng.next_f32();
             let tint = [
                 card_tint_a[0] + (card_tint_b[0] - card_tint_a[0]) * t,
@@ -118,18 +120,23 @@ fn build_standard_tree_mesh(
                 card_tint_a[2] + (card_tint_b[2] - card_tint_a[2]) * t,
                 1.0,
             ];
-            let yaw_off = (cl as f32 * (TAU / 6.0)) + rng.range_f32(-0.40, 0.40);
+            let yaw_off = (cl as f32 * (TAU / n_cards as f32)) + rng.range_f32(-0.42, 0.42);
             let (fwd_lo, fwd_hi, up_amp) = if conifer { (-0.42, 0.18, 0.62) } else { (-0.22, 0.32, 0.38) };
             let fwd_c = (base_fwd * yaw_off.cos() + side * yaw_off.sin() + up * rng.range_f32(fwd_lo, fwd_hi))
                 .normalize_or_zero();
             let up_c = (Vec3::Z + side * rng.range_f32(-up_amp, up_amp)
                 + base_fwd * rng.range_f32(-0.18, 0.18))
                 .normalize_or_zero();
-            let offset = (side * rng.range_f32(-0.14, 0.14)
-                + base_fwd * rng.range_f32(-0.14, 0.08)
-                + up * rng.range_f32(-0.10, 0.12))
+            let (off_s, off_f, off_u) = if conifer {
+                (0.14, (-0.14, 0.08), 0.12)
+            } else {
+                (0.20, (-0.18, 0.10), 0.15)
+            };
+            let offset = (side * rng.range_f32(-off_s, off_s)
+                + base_fwd * rng.range_f32(off_f.0, off_f.1)
+                + up * rng.range_f32(-off_u, off_u))
                 * size;
-            let sz_c = (size * rng.range_f32(0.84, 1.12)).min(if conifer { 1.02 } else { 1.42 });
+            let sz_c = (size * rng.range_f32(0.78, 1.06)).min(if conifer { 1.02 } else { 1.15 });
             append_folded_spray_card(
                 &mut fol_prim,
                 pos + offset,
