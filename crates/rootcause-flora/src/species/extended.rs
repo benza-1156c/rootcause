@@ -31,6 +31,7 @@ pub fn generate_extended(params: &TreeParams) -> GeneratedFlora {
         SpeciesPreset::Fern => generate_fern(params),
         SpeciesPreset::AlpineShrub => generate_alpine_shrub(params),
         SpeciesPreset::TussockGrass => generate_tussock_grass(params),
+        SpeciesPreset::LawnGrass => generate_lawn_grass(params),
         _ => unreachable!("handled by primary species modules"),
     }
 }
@@ -851,6 +852,154 @@ fn generate_alpine_shrub(params: &TreeParams) -> GeneratedFlora {
 }
 
 /// 7. Alpine Tussock Grass (`Festuca`): dense fountain of gracefully arching tapered blades.
+
+fn generate_lawn_grass(params: &TreeParams) -> GeneratedFlora {
+    let mut rng = DeterministicRng::new(params.seed ^ 0x1A0F_7A55);
+    let age = params.age.clamp(0.1, 1.0);
+    let target_h = params.height_m.unwrap_or_else(|| 0.07 + 0.05 * age);
+
+    let mut segments = Vec::with_capacity(8);
+    let tuft_id = push_seg(
+        &mut segments,
+        None,
+        0,
+        Vec3::ZERO,
+        Vec3::new(0.0, 0.0, target_h * 0.18),
+        target_h * 0.16,
+        target_h * 0.10,
+        false,
+        0.0,
+    );
+
+    let mut mesh = FloraMesh::new();
+    mesh.materials.push(MaterialSpec {
+        name: "turf_base".to_string(),
+        base_color: [1.0, 1.0, 1.0, 1.0],
+        roughness: 0.92,
+        metallic: 0.0,
+        alpha_mode: AlphaMode::Opaque,
+        double_sided: false,
+        texture_index: None,
+    });
+    mesh.textures.push(blade_surface(params.species));
+    mesh.materials.push(MaterialSpec {
+        name: "turf_blades".to_string(),
+        base_color: [1.0, 1.0, 1.0, 1.0],
+        roughness: 0.78,
+        metallic: 0.0,
+        alpha_mode: AlphaMode::Opaque,
+        double_sided: true,
+        texture_index: Some(0),
+    });
+
+    let mut blade_prim = MeshPrimitive::new("turf_blades", 1, true);
+    // Dense short turf patch: many fine upright blades scattered across a
+    // circular patch, suitable for lawns, verges and sports pitches.
+    let patch_r = target_h * rng.range_f32(3.2, 4.6);
+    let blade_count = rng.range_usize(150, 210);
+    let base_col = Vec3::new(0.17, 0.31, 0.09);
+    let tip_col = match params.season {
+        Season::Autumn | Season::Winter => Vec3::new(0.48, 0.48, 0.19),
+        _ => Vec3::new(0.38, 0.55, 0.18),
+    };
+    let straw_col = Vec3::new(0.70, 0.62, 0.29);
+    let wind_ang = rng.range_f32(0.0, TAU);
+    let wind_dir = Vec3::new(wind_ang.cos(), wind_ang.sin(), 0.0);
+
+    for b in 0..blade_count {
+        let a = (b as f32 * 2.399_963) + rng.range_f32(-0.35, 0.35);
+        let rad = patch_r * ((b as f32 + 0.5) / blade_count as f32).sqrt() * rng.range_f32(0.85, 1.08);
+        let raw_dir = Vec3::new(a.cos(), a.sin(), 0.0);
+        let p0 = raw_dir * rad + Vec3::new(0.0, 0.0, 0.005);
+        let dir = (raw_dir * 0.55 + wind_dir * 0.25).normalize_or_zero();
+        let side = Vec3::new(-dir.y, dir.x, 0.0);
+        let h = target_h * rng.range_f32(0.55, 1.15);
+        let reach = h * rng.range_f32(0.22, 0.62);
+        let p1 = p0 + dir * (reach * 0.45) + Vec3::new(0.0, 0.0, h * 0.92);
+        let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, h * rng.range_f32(0.30, 0.62));
+        let w0 = target_h * rng.range_f32(0.030, 0.055);
+        let dry_mix = if b % 9 == 0 { rng.range_f32(0.35, 0.75) } else { rng.range_f32(0.0, 0.12) };
+        let shade = rng.range_f32(0.78, 1.22);
+        let b_base = base_col.lerp(straw_col * 0.5, dry_mix * 0.55) * shade;
+        let b_tip = tip_col.lerp(straw_col, dry_mix) * shade;
+
+        let segs = 3usize;
+        let base_v = blade_prim.vertices.len() as u32;
+        let twist_total = rng.range_f32(-0.45, 0.45);
+        let hint = (Vec3::Z * 0.78 + dir * 0.62).normalize();
+        let mut rings: Vec<(Vec3, Vec3, Vec3, f32)> = Vec::with_capacity(segs + 1);
+        for s in 0..=segs {
+            let t = s as f32 / segs as f32;
+            let pc = p0 * (1.0 - t).powi(2) + p1 * (2.0 * (1.0 - t) * t) + p2 * (t * t);
+            let tan = ((p1 - p0) * (2.0 * (1.0 - t)) + (p2 - p1) * (2.0 * t)).normalize_or_zero();
+            let mut n0 = tan.cross(side).normalize_or_zero();
+            if n0.dot(hint) < 0.0 {
+                n0 = -n0;
+            }
+            let tw = twist_total * t;
+            let s_rot = (side * tw.cos() + n0 * tw.sin()).normalize_or_zero();
+            let n_rot = (n0 * tw.cos() - side * tw.sin()).normalize_or_zero();
+            rings.push((pc, s_rot, n_rot, t));
+        }
+        for &(pc, s_rot, n_rot, t) in &rings {
+            let hw = w0 * (1.0 - t * 0.88);
+            let col = b_base.lerp(b_tip, t);
+            let ridge = hw * 0.40;
+            let j = [tuft_id as u16, 0, 0, 0];
+            let w = [1.0, 0.0, 0.0, 0.0];
+            let edge_col = col * 0.90;
+            let mid_col = (col * 1.05).min(Vec3::ONE);
+            let n_l = (hint - s_rot * 0.35).normalize_or_zero();
+            let n_r = (hint + s_rot * 0.35).normalize_or_zero();
+            blade_prim.vertices.push(Vertex::new(pc - s_rot * hw, n_l, [0.0, t], [edge_col.x, edge_col.y, edge_col.z, 1.0], j, w));
+            blade_prim.vertices.push(Vertex::new(pc + n_rot * ridge, hint, [0.5, t], [mid_col.x, mid_col.y, mid_col.z, 1.0], j, w));
+            blade_prim.vertices.push(Vertex::new(pc + s_rot * hw, n_r, [1.0, t], [edge_col.x, edge_col.y, edge_col.z, 1.0], j, w));
+        }
+        for s in 0..segs {
+            let a = base_v + (s * 3) as u32;
+            let nb = a + 3;
+            blade_prim.indices.extend_from_slice(&[a, a + 1, nb + 1, a, nb + 1, nb]);
+            blade_prim.indices.extend_from_slice(&[a + 1, a + 2, nb + 2, a + 1, nb + 2, nb + 1]);
+        }
+    }
+
+    enforce_allometry_and_pipe_model(&mut segments, 2.3, 1.5e9, 700.0, 4.1);
+    let mut wood_prim = MeshPrimitive::new("turf_base", 0, false);
+    append_branch_tubes(
+        &mut wood_prim,
+        &segments,
+        TubeStyle {
+            base_color: [0.16, 0.15, 0.08],
+            upper_color: [0.20, 0.22, 0.09],
+            transition_start: 0.1,
+            transition_end: 0.9,
+            root_flute_amp: 0.04,
+            root_flute_lobes: 3.0,
+            ring_ridge_amp: 0.0,
+            ring_ridge_freq: 0.0,
+        },
+        target_h,
+    );
+    let wood_manifold = audit_manifold(&wood_prim.vertices, &wood_prim.indices);
+    let skeleton = BotanicalSkeleton {
+        species: params.species,
+        age,
+        season: params.season,
+        segments,
+    };
+    mesh.primitives.push(wood_prim);
+    mesh.primitives.push(blade_prim);
+    let floating_leaves = audit_floating_leaves(&mesh, &skeleton, (patch_r + target_h * 2.0).max(1.2));
+
+    GeneratedFlora {
+        skeleton,
+        mesh,
+        wood_manifold,
+        floating_leaves,
+        silhouette_iou: None,
+    }
+}
+
 fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
     let mut rng = DeterministicRng::new(params.seed ^ 0x68A5_0007);
     let age = params.age.clamp(0.1, 1.0);
