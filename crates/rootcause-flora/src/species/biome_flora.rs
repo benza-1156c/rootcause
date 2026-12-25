@@ -952,7 +952,10 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
         base_color: [1.0, 1.0, 1.0, 1.0],
         roughness: 0.80,
         metallic: 0.0,
-        alpha_mode: AlphaMode::Opaque,
+        // thin 3D leaf volume: Mask (cutout) lets the renderer apply the
+        // leaf transmission path (translucent mix + shadow transmission) so
+        // dense self-shadowed leaf clusters stay green from any sun angle.
+        alpha_mode: AlphaMode::Mask { cutoff: 0.5 },
         double_sided: true,
         texture_index: None,
     });
@@ -965,7 +968,7 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
             // self-shadow / dark blue-grey patch artifacts). Each leaf gets
             // its own UV cell so the exporter's vertex-colour bake keeps the
             // per-leaf tint variation instead of averaging one flat colour.
-            for _l in 0..30usize {
+            for _l in 0..12usize {
                 let theta = rng.range_f32(0.0, TAU);
                 let zc = rng.range_f32(-0.45, 1.0);
                 let rxy = (1.0 - zc * zc).max(0.0).sqrt();
@@ -986,14 +989,21 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
                     ldir = Vec3::Z;
                 }
                 let ldir = ldir.normalize();
-                let side = ldir.cross(Vec3::Z).normalize_or_zero();
-                let side = if side.length_squared() > 0.1 { side } else { Vec3::X };
+                let side0 = ldir.cross(Vec3::Z).normalize_or_zero();
+                let side0 = if side0.length_squared() > 0.1 { side0 } else { Vec3::X };
+                // random roll around the leaf axis so leaf planes face many
+                // directions (all-horizontal leaves were seen edge-on from a
+                // low camera and read as dark slivers)
+                let roll = rng.range_f32(0.0, std::f32::consts::PI);
+                let side = (side0 * roll.cos() + ldir.cross(side0) * roll.sin())
+                    .normalize_or_zero();
+                let side = if side.length_squared() > 0.1 { side } else { side0 };
                 let nrm = side.cross(ldir).normalize_or_zero();
-                let llen = size * rng.range_f32(0.18, 0.30);
-                let hw = llen * rng.range_f32(0.28, 0.38);
+                let llen = size * rng.range_f32(0.22, 0.38);
+                let hw = llen * rng.range_f32(0.32, 0.44);
                 let tint = rng.range_f32(0.0, 1.0);
-                let c0 = [0.23 + 0.06 * tint, 0.32 + 0.08 * tint, 0.14 + 0.04 * tint, 1.0];
-                let c1 = [0.38 + 0.09 * tint, 0.50 + 0.11 * tint, 0.22 + 0.06 * tint, 1.0];
+                let c0 = [0.40 + 0.08 * tint, 0.54 + 0.10 * tint, 0.24 + 0.05 * tint, 1.0];
+                let c1 = [0.60 + 0.12 * tint, 0.76 + 0.14 * tint, 0.34 + 0.07 * tint, 1.0];
                 let j = [seg_id as u16, 0, 0, 0];
                 let wt = [1.0, 0.0, 0.0, 0.0];
                 // unique UV cell per leaf (44x44 grid)
