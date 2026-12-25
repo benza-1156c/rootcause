@@ -779,7 +779,8 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
     let mut blade_prim = MeshPrimitive::new("joshua_blades", 1, true);
     for &(seg_id, tip, _, rscale) in &rosette_tips {
         let spike_len = target_h * 0.22 * rscale;
-        let count = (14.0 + 10.0 * rscale) as usize;
+        let count = (18.0 + 12.0 * rscale) as usize;
+        let rosette_tint = rng.range_f32(0.88, 1.12);
         for s in 0..count {
             let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.15, 0.15);
             let elev = rng.range_f32(-0.35, 1.25);
@@ -787,15 +788,26 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
             let side = dir.cross(Vec3::Z).normalize_or_zero();
             let side = if side.length_squared() > 0.1 { side } else { Vec3::X };
             let nrm = side.cross(dir).normalize_or_zero();
-            let hw = spike_len * 0.085;
+            // layered rosette: drooping outer blades longer, upright inner
+            // blades shorter -> reads as a rosette instead of a starburst
+            let layer = 1.05 - 0.40 * ((elev + 0.35) / 1.60).clamp(0.0, 1.0);
+            let blen = spike_len * layer * rng.range_f32(0.85, 1.12);
+            let hw = blen * 0.085;
             let base_v = blade_prim.vertices.len() as u32;
             let j = [seg_id as u16, 0, 0, 0];
             let wt = [1.0, 0.0, 0.0, 0.0];
-            let col0 = [0.19, 0.27, 0.13, 1.0];
-            let col1 = [0.31, 0.39, 0.20, 1.0];
+            let dry = rng.next_u64() % 7 == 0;
+            let (col0, col1) = if dry {
+                ([0.34, 0.28, 0.15, 1.0], [0.47, 0.39, 0.22, 1.0])
+            } else {
+                (
+                    [0.19 * rosette_tint, 0.27 * rosette_tint, 0.13 * rosette_tint, 1.0],
+                    [0.31 * rosette_tint, 0.39 * rosette_tint, 0.20 * rosette_tint, 1.0],
+                )
+            };
             blade_prim.vertices.push(Vertex::new(tip - side * hw, nrm, [0.0, 0.0], col0, j, wt));
             blade_prim.vertices.push(Vertex::new(tip + side * hw, nrm, [1.0, 0.0], col0, j, wt));
-            blade_prim.vertices.push(Vertex::new(tip + dir * spike_len, nrm, [0.5, 1.0], col1, j, wt));
+            blade_prim.vertices.push(Vertex::new(tip + dir * blen, nrm, [0.5, 1.0], col1, j, wt));
             blade_prim.indices.extend_from_slice(&[base_v, base_v + 1, base_v + 2]);
         }
         // dead-leaf skirt under each rosette (drooping brown bayonets)
@@ -830,10 +842,10 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
             upper_color: [0.32, 0.28, 0.22],
             transition_start: 0.2,
             transition_end: 0.8,
-            root_flute_amp: 0.10,
+            root_flute_amp: 0.16,
             root_flute_lobes: 5.0,
-            ring_ridge_amp: 0.06,
-            ring_ridge_freq: 20.0,
+            ring_ridge_amp: 0.10,
+            ring_ridge_freq: 14.0,
         },
         target_h,
     );
@@ -884,11 +896,25 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
         let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.62, 0.96));
         let s1 = push_seg(&mut segments, Some(root_id), 1, p0, p1, target_h * 0.022, target_h * 0.015, false, 0.25);
         let s2 = push_seg(&mut segments, Some(s1), 2, p1, p2, target_h * 0.015, target_h * 0.008, false, 0.35);
-        // Dense multi-tier desert scrub foliage along mid and outer stems so bush looks organic & full!
+        // Airy multi-tier foliage along mid/outer stems + one side twig per
+        // stem: small leaf clusters spaced along visible dark twigs (creosote
+        // reads twiggy/olive, not as one dense round blob).
         let p_mid = p1.lerp(p2, 0.52);
-        tips.push((s1, p1, (dir * 0.7 + Vec3::Z * 0.7).normalize(), target_h * 0.40));
-        tips.push((s2, p_mid, (dir * 0.6 + Vec3::Z * 0.8).normalize(), target_h * 0.44));
-        tips.push((s2, p2, (dir * 0.5 + Vec3::Z * 0.85).normalize(), target_h * 0.46));
+        tips.push((s1, p1, (dir * 0.7 + Vec3::Z * 0.7).normalize(), target_h * 0.31));
+        tips.push((s2, p_mid, (dir * 0.6 + Vec3::Z * 0.8).normalize(), target_h * 0.33));
+        tips.push((s2, p2, (dir * 0.5 + Vec3::Z * 0.85).normalize(), target_h * 0.35));
+        // side twig off the outer half of the stem
+        let tw_side = if s % 2 == 0 { 1.0 } else { -1.0 };
+        let ang_tw = ang + tw_side * rng.range_f32(0.55, 1.05);
+        let dir_tw = Vec3::new(ang_tw.cos(), ang_tw.sin(), 0.0);
+        let p_tw0 = p_mid.lerp(p2, rng.range_f32(0.10, 0.40));
+        let p_tw1 = p_tw0
+            + dir_tw * (reach * rng.range_f32(0.28, 0.42))
+            + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.10, 0.22));
+        let s3 = push_seg(&mut segments, Some(s2), 3, p_tw0, p_tw1, target_h * 0.010, target_h * 0.006, false, 0.3);
+        let p_tw_mid = p_tw0.lerp(p_tw1, 0.55);
+        tips.push((s3, p_tw_mid, (dir_tw * 0.6 + Vec3::Z * 0.8).normalize(), target_h * 0.29));
+        tips.push((s3, p_tw1, (dir_tw * 0.5 + Vec3::Z * 0.85).normalize(), target_h * 0.32));
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.4, 7.5e9, 740.0, 4.1);
@@ -939,7 +965,7 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
             // self-shadow / dark blue-grey patch artifacts). Each leaf gets
             // its own UV cell so the exporter's vertex-colour bake keeps the
             // per-leaf tint variation instead of averaging one flat colour.
-            for _l in 0..48usize {
+            for _l in 0..30usize {
                 let theta = rng.range_f32(0.0, TAU);
                 let zc = rng.range_f32(-0.45, 1.0);
                 let rxy = (1.0 - zc * zc).max(0.0).sqrt();
@@ -963,19 +989,19 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
                 let side = ldir.cross(Vec3::Z).normalize_or_zero();
                 let side = if side.length_squared() > 0.1 { side } else { Vec3::X };
                 let nrm = side.cross(ldir).normalize_or_zero();
-                let llen = size * rng.range_f32(0.20, 0.34);
-                let hw = llen * rng.range_f32(0.30, 0.42);
+                let llen = size * rng.range_f32(0.18, 0.30);
+                let hw = llen * rng.range_f32(0.28, 0.38);
                 let tint = rng.range_f32(0.0, 1.0);
-                let c0 = [0.24 + 0.06 * tint, 0.35 + 0.08 * tint, 0.13 + 0.04 * tint, 1.0];
-                let c1 = [0.40 + 0.09 * tint, 0.55 + 0.11 * tint, 0.21 + 0.06 * tint, 1.0];
+                let c0 = [0.23 + 0.06 * tint, 0.32 + 0.08 * tint, 0.14 + 0.04 * tint, 1.0];
+                let c1 = [0.38 + 0.09 * tint, 0.50 + 0.11 * tint, 0.22 + 0.06 * tint, 1.0];
                 let j = [seg_id as u16, 0, 0, 0];
                 let wt = [1.0, 0.0, 0.0, 0.0];
-                // unique UV cell per leaf (40x40 grid)
+                // unique UV cell per leaf (44x44 grid)
                 let cell = leaf_prim.vertices.len() / 4;
-                let cu = (cell % 40) as f32 / 40.0 + 0.0125;
-                let cv = ((cell / 40) % 40) as f32 / 40.0 + 0.0125;
-                let hu = 0.011;
-                let hv = 0.011;
+                let cu = (cell % 44) as f32 / 44.0 + 0.0114;
+                let cv = ((cell / 44) % 44) as f32 / 44.0 + 0.0114;
+                let hu = 0.0095;
+                let hv = 0.0095;
                 let mid = base + ldir * (llen * 0.45);
                 let tip = base + ldir * llen;
                 let b = leaf_prim.vertices.len() as u32;
