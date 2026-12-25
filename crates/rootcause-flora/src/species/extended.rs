@@ -111,7 +111,7 @@ fn build_standard_tree_mesh(
         // conifers: 5 smaller pads tilted more steeply up/down so whorls read
         // as drooping boughs; broadleaf: 8 smaller overlapping clusters per
         // tip so big flat card planes do not show as seams across the canopy
-        let n_cards = if conifer { 5usize } else { 8usize };
+        let n_cards = if conifer { 5usize } else { 10usize };
         for cl in 0..n_cards {
             let t = rng.next_f32();
             let base_tint = [
@@ -139,7 +139,7 @@ fn build_standard_tree_mesh(
             let (off_s, off_f, off_u) = if conifer {
                 (0.14, (-0.14, 0.08), 0.12)
             } else {
-                (0.20, (-0.18, 0.10), 0.15)
+                (0.16, (-0.14, 0.08), 0.12)
             };
             let offset = (side * rng.range_f32(-off_s, off_s)
                 + base_fwd * rng.range_f32(off_f.0, off_f.1)
