@@ -161,6 +161,7 @@ fn build_standard_tree_mesh(
             let roll = rng.range_f32(-0.85, 0.85);
             let cross_up = fwd_c.cross(up_c).normalize_or_zero();
             let up_roll = (up_c * roll.cos() + cross_up * roll.sin()).normalize_or_zero();
+            let _v0 = fol_prim.vertices.len();
             append_folded_spray_card(
                 &mut fol_prim,
                 pos + offset,
@@ -172,6 +173,13 @@ fn build_standard_tree_mesh(
                 tint,
                 seg_id as u16,
             );
+            // mirror the leaf spray UVs on ~40% of cards so the same atlas
+            // reads as a different cluster shape across the crown
+            if rng.next_u64() % 100 < 40 {
+                for _v in &mut fol_prim.vertices[_v0..] {
+                    _v.uv[0] = 1.0 - _v.uv[0];
+                }
+            }
         }
     }
 
