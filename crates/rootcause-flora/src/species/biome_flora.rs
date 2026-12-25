@@ -576,16 +576,17 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
     let age = params.age.clamp(0.15, 1.0);
     let target_h = params.height_m.unwrap_or_else(|| 2.2 + 4.8 * age);
 
-    let mut segments = Vec::with_capacity(48);
+    let mut segments = Vec::with_capacity(72);
     let stem_segs = 8usize;
+    let body_h = target_h * 0.955;
     let mut parent = None;
     let mut prev = Vec3::ZERO;
     let mut mid_nodes = Vec::new();
     for i in 1..=stem_segs {
         let t = i as f32 / stem_segs as f32;
-        let next = Vec3::new(0.0, 0.0, target_h * t);
-        let r0 = target_h * (0.048 + 0.012 * ((i - 1) as f32 / stem_segs as f32 * std::f32::consts::PI).sin());
-        let r1 = target_h * (0.048 + 0.012 * (t * std::f32::consts::PI).sin());
+        let next = Vec3::new(0.0, 0.0, body_h * t);
+        let r0 = target_h * (0.046 + 0.012 * ((i - 1) as f32 / stem_segs as f32 * std::f32::consts::PI).sin());
+        let r1 = target_h * (0.046 + 0.012 * (t * std::f32::consts::PI).sin());
         let id = push_seg(&mut segments, parent, 0, prev, next, r0, r1, false, 0.0);
         if (3..=5).contains(&i) {
             mid_nodes.push((id, next));
@@ -593,6 +594,12 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
         parent = Some(id);
         prev = next;
     }
+    // Rounded dome cap so the stem tip is not a flat-cut disk.
+    let r_top = target_h * 0.046;
+    let cap1_end = Vec3::new(0.0, 0.0, target_h * 0.992);
+    let cap1 = push_seg(&mut segments, parent, 0, prev, cap1_end, r_top, r_top * 0.72, false, 0.0);
+    let cap2_end = Vec3::new(0.0, 0.0, target_h);
+    let _cap2 = push_seg(&mut segments, Some(cap1), 0, cap1_end, cap2_end, r_top * 0.72, r_top * 0.18, false, 0.0);
 
     let arm_count = if age < 0.30 { 1 } else { 2 + (rng.next_u64() % 2) as usize };
     for a in 0..arm_count {
@@ -600,14 +607,31 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
         let ang = (a as f32 * 2.1) + rng.range_f32(-0.35, 0.35);
         let dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
         let out = target_h * rng.range_f32(0.14, 0.22);
-        let rise = target_h * rng.range_f32(0.28, 0.44);
-        let p1 = npos + dir * (out * 0.72) + Vec3::new(0.0, 0.0, out * 0.22);
-        let p2 = npos + dir * out + Vec3::new(0.0, 0.0, out * 0.75);
-        let p3 = npos + dir * out + Vec3::new(0.0, 0.0, out * 0.75 + rise);
-        let r_arm = target_h * 0.036;
-        let a1 = push_seg(&mut segments, Some(nid), 1, npos, p1, r_arm * 0.82, r_arm * 0.92, false, 0.0);
-        let a2 = push_seg(&mut segments, Some(a1), 1, p1, p2, r_arm * 0.92, r_arm * 0.96, false, 0.0);
-        let _ = push_seg(&mut segments, Some(a2), 1, p2, p3, r_arm * 0.96, r_arm * 0.78, false, 0.0);
+        let max_rise = (target_h * 0.95 - (npos.z + out * 0.80)).max(target_h * 0.10);
+        let rise = (target_h * rng.range_f32(0.28, 0.44)).min(max_rise);
+        let r_arm = target_h * 0.034;
+        // Smooth J-curve arm: exits the stem outward, bends up into a vertical column.
+        let p0 = npos;
+        let ctrl = npos + dir * out + Vec3::new(0.0, 0.0, out * 0.22);
+        let p_end = npos + dir * out + Vec3::new(0.0, 0.0, out * 0.80 + rise);
+        let arm_steps = 6usize;
+        let mut arm_parent = Some(nid);
+        let mut arm_prev = p0;
+        for k in 1..=arm_steps {
+            let t = k as f32 / arm_steps as f32;
+            let u = 1.0 - t;
+            let p = p0 * (u * u) + ctrl * (2.0 * u * t) + p_end * (t * t);
+            let rb = r_arm * (0.84 + 0.12 * (t * std::f32::consts::PI).sin());
+            let rt = r_arm * (0.84 + 0.12 * ((t + 0.1) * std::f32::consts::PI).sin());
+            let id = push_seg(&mut segments, arm_parent, 1, arm_prev, p, rb, rt, false, 0.0);
+            arm_parent = Some(id);
+            arm_prev = p;
+        }
+        // Rounded arm tip.
+        let t1 = arm_prev + Vec3::new(0.0, 0.0, r_arm * 0.55);
+        let t1_id = push_seg(&mut segments, arm_parent, 1, arm_prev, t1, r_arm * 0.80, r_arm * 0.55, false, 0.0);
+        let t2 = t1 + Vec3::new(0.0, 0.0, r_arm * 0.45);
+        let _ = push_seg(&mut segments, Some(t1_id), 1, t1, t2, r_arm * 0.55, r_arm * 0.12, false, 0.0);
     }
 
     let mut mesh = FloraMesh::new();
@@ -625,8 +649,8 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
         &mut wood_prim,
         &segments,
         TubeStyle {
-            base_color: [0.16, 0.27, 0.12],
-            upper_color: [0.22, 0.36, 0.15],
+            base_color: [0.055, 0.105, 0.045],
+            upper_color: [0.075, 0.135, 0.055],
             transition_start: 0.1,
             transition_end: 0.9,
             root_flute_amp: 0.16,
@@ -799,7 +823,7 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.4, 7.5e9, 740.0, 4.1);
-    let tex = shoot_texture(SpeciesPreset::CreosoteShrub, params.season, [96, 122, 62], params.seed ^ 0xC8E0);
+    let tex = shoot_texture(SpeciesPreset::CreosoteShrub, params.season, [92, 104, 68], params.seed ^ 0xC8E0);
     build_card_flora(
         "creosote_shrub",
         params,
@@ -817,8 +841,8 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
             ring_ridge_freq: 0.0,
         },
         tex,
-        [0.54, 0.64, 0.34],
-        [0.74, 0.80, 0.44],
+        [0.44, 0.48, 0.32],
+        [0.58, 0.60, 0.40],
         4,
         &mut rng,
     )
