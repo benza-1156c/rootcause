@@ -241,20 +241,20 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
         }
     }
     let fascicle = matches!(species, ScotsPine | AlpineShrub);
-    let count = if fascicle { 64 } else if species == NorwaySpruce { 260 } else { 108 };
+    let count = if fascicle { 64 } else if species == NorwaySpruce { 420 } else { 108 };
     for i in 0..count {
         let t = (i as f32 + 0.5) / count as f32;
         let node = base.lerp(tip, t);
         let side = if i % 2 == 0 { -1. } else { 1. };
         let length = match species {
             CoastalRedwood => 34. * (0.48 + 0.52 * (PI * t).sin()),
-            NorwaySpruce => rng.range_f32(18., 36.),
+            NorwaySpruce => rng.range_f32(26., 52.),
             AlpineShrub => rng.range_f32(22., 36.),
             _ => rng.range_f32(32., 52.),
         };
         let elevation = match species {
             CoastalRedwood => 0.15 + 0.5 * t,
-            NorwaySpruce => rng.range_f32(-0.05, 1.1),
+            NorwaySpruce => rng.range_f32(-0.45, 1.2),
             _ => rng.range_f32(0.25, 1.3),
         };
         for k in 0..if fascicle { 2 } else { 1 } {
@@ -262,7 +262,7 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
             let projection = if species == NorwaySpruce {
                 // Needles encircle spruce shoots. Foreshorten the ones facing the viewer
                 // (kept mild: strong foreshortening left the shoot see-through).
-                Vec2::new(0.55 + 0.45 * (i as f32 * 2.40).cos().abs(), 1.)
+                Vec2::new(0.68 + 0.32 * (i as f32 * 2.40).cos().abs(), 1.)
             } else {
                 Vec2::ONE
             };
@@ -274,7 +274,7 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
                 if species == CoastalRedwood {
                     1.9
                 } else if species == NorwaySpruce {
-                    2.0
+                    2.8
                 } else {
                     1.4
                 },
