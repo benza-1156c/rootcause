@@ -687,7 +687,7 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
             u = Vec3::X;
         }
         let v = axis.cross(u).normalize_or_zero();
-        let n_areoles = ((len / 0.20).round() as usize).clamp(1, 4);
+        let n_areoles = ((len / 0.16).round() as usize).clamp(1, 5);
         for a in 0..n_areoles {
             let t = (a as f32 + 0.5) / n_areoles as f32;
             let center = seg.start + d * t;
@@ -698,19 +698,19 @@ fn generate_saguaro_cactus(params: &TreeParams) -> GeneratedFlora {
                 let radial = (u * th.cos() + v * th.sin()).normalize_or_zero();
                 let base = center + radial * rc;
                 let tang = axis.cross(radial).normalize_or_zero();
-                for _s in 0..5usize {
+                for _s in 0..6usize {
                     let a2 = rng.range_f32(0.0, TAU);
                     let tilt = rng.range_f32(0.35, 1.05);
                     let dir = (radial
                         + tang * (a2.cos() * tilt * 0.55)
                         + axis * (a2.sin() * tilt * 0.45 + 0.22))
                         .normalize_or_zero();
-                    let slen = rng.range_f32(0.028, 0.050) * (target_h / 4.5).max(0.65);
+                    let slen = rng.range_f32(0.042, 0.070) * (target_h / 4.5).max(0.65);
                     let mut side = dir.cross(radial).normalize_or_zero();
                     if side.length_squared() < 0.1 {
                         side = Vec3::X;
                     }
-                    let hw = 0.0032;
+                    let hw = 0.0046;
                     let b = spine_prim.vertices.len() as u32;
                     let sv = rng.range_f32(0.82, 1.0);
                     let col = [sv, sv * 0.92, sv * 0.74, 1.0];
@@ -751,89 +751,69 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
 
     let mut segments = Vec::with_capacity(64);
     let mut rosette_tips: Vec<(u32, Vec3, Vec3, f32)> = Vec::new();
-    // Gnarled leaning trunk: two segments with an organic kink.
+    // Gnarled leaning trunk: three segments with organic kinks; slim enough
+    // that the bole reads as a branching yucca trunk, not a ceramic vase.
     let lean_ang = rng.range_f32(0.0, TAU);
-    let lean = Vec3::new(lean_ang.cos(), lean_ang.sin(), 0.0) * (target_h * rng.range_f32(0.03, 0.07));
-    let p_mid = Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.38, 0.46));
-    let p_mid2 = p_mid + lean + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.06, 0.10));
-    // third trunk segment: a second kink/lean so the bole is gnarled, not a
-    // straight ceramic pot
+    let lean = Vec3::new(lean_ang.cos(), lean_ang.sin(), 0.0) * (target_h * rng.range_f32(0.04, 0.08));
+    let p_mid = Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.34, 0.42));
+    let p_mid2 = p_mid + lean + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.10, 0.14));
     let kink_ang = rng.range_f32(0.0, TAU);
-    let kink = Vec3::new(kink_ang.cos(), kink_ang.sin(), 0.0) * (target_h * rng.range_f32(0.02, 0.06));
-    let p_top = p_mid2 + kink + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.05, 0.09));
-    let root_id = push_seg(&mut segments, None, 0, Vec3::ZERO, p_mid, target_h * 0.078, target_h * 0.062, false, 0.0);
-    let trunk2 = push_seg(&mut segments, Some(root_id), 0, p_mid, p_mid2, target_h * 0.062, target_h * 0.052, false, 0.0);
-    let trunk3 = push_seg(&mut segments, Some(trunk2), 0, p_mid2, p_top, target_h * 0.052, target_h * 0.042, false, 0.0);
+    let kink = Vec3::new(kink_ang.cos(), kink_ang.sin(), 0.0) * (target_h * rng.range_f32(0.03, 0.07));
+    let p_top = p_mid2 + kink + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.10, 0.16));
+    let root_id = push_seg(&mut segments, None, 0, Vec3::ZERO, p_mid, target_h * 0.050, target_h * 0.040, false, 0.0);
+    let trunk2 = push_seg(&mut segments, Some(root_id), 0, p_mid, p_mid2, target_h * 0.040, target_h * 0.033, false, 0.0);
+    let trunk3 = push_seg(&mut segments, Some(trunk2), 0, p_mid2, p_top, target_h * 0.033, target_h * 0.026, false, 0.0);
 
-    // 1-2 low side arms off the trunk for an irregular (non-Y) silhouette
-    let low_arms = 1 + (rng.next_u64() % 2) as usize;
-    for _la in 0..low_arms {
-        let t = rng.range_f32(0.30, 0.80);
+    // one low side arm off the trunk for an irregular (non-Y) silhouette
+    {
+        let t = rng.range_f32(0.45, 0.85);
         let p_arm = p_mid2.lerp(p_top, t);
         let ang = rng.range_f32(0.0, TAU);
         let dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
-        let reach = target_h * rng.range_f32(0.12, 0.22);
-        let max_rise = (target_h * 0.86 - p_arm.z).max(target_h * 0.08);
-        let rise = (target_h * rng.range_f32(0.16, 0.30)).min(max_rise);
+        let reach = target_h * rng.range_f32(0.12, 0.20);
+        let max_rise = (target_h * 0.82 - p_arm.z).max(target_h * 0.08);
+        let rise = (target_h * rng.range_f32(0.12, 0.24)).min(max_rise);
         let p_end = p_arm + dir * reach + Vec3::new(0.0, 0.0, rise);
-        let id = push_seg(&mut segments, Some(trunk3), 1, p_arm, p_end, target_h * 0.032, target_h * 0.020, false, 0.4);
-        rosette_tips.push((id, p_end, (dir * 0.45 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.65, 0.90)));
+        let id = push_seg(&mut segments, Some(trunk3), 1, p_arm, p_end, target_h * 0.020, target_h * 0.013, false, 0.3);
+        rosette_tips.push((id, p_end, (dir * 0.45 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.60, 0.80)));
     }
 
-    // 5-6 irregular main forks (random azimuth/elevation/reach, no radial symmetry)
-    let forks = 5usize + (rng.next_u64() % 2) as usize;
+    // 3-4 irregular main forks: slim curved limbs with clearly separated
+    // rosette heads (fork tip + secondary tip + one side head) instead of a
+    // dense spiky ball sitting on a bulbous trunk
+    let forks = 3usize + (rng.next_u64() % 2) as usize;
     let base_ang = rng.range_f32(0.0, TAU);
     for f in 0..forks {
         let ang = base_ang + (f as f32) * (TAU / forks as f32) + rng.range_f32(-0.45, 0.45);
         let dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
-        let reach = target_h * rng.range_f32(0.15, 0.30);
-        let rise = (target_h * rng.range_f32(0.18, 0.40)).min((target_h * 0.90 - p_top.z).max(target_h * 0.10));
-        // two-segment curved fork
+        let reach = target_h * rng.range_f32(0.18, 0.32);
+        let rise = (target_h * rng.range_f32(0.20, 0.38)).min((target_h * 0.90 - p_top.z).max(target_h * 0.10));
         let p1a = p_top + dir * (reach * 0.55) + Vec3::new(0.0, 0.0, rise * 0.45);
         let p1 = p_top + dir * reach + Vec3::new(0.0, 0.0, rise);
-        let id = push_seg(&mut segments, Some(trunk3), 1, p_top, p1a, target_h * 0.050, target_h * 0.040, false, 0.4);
-        let id1 = push_seg(&mut segments, Some(id), 1, p1a, p1, target_h * 0.040, target_h * 0.030, false, 0.4);
-        rosette_tips.push((id1, p1, (dir * 0.35 + Vec3::Z * 0.90).normalize(), rng.range_f32(0.85, 1.15)));
-        // clustered side rosettes along the fork arm (dense multi-rosette
-        // heads instead of one sparse star at the very tip)
-        for _br in 0..2usize {
-            let tb = rng.range_f32(0.40, 0.78);
-            let side_b = if rng.next_u64() % 2 == 0 { 1.0 } else { -1.0 };
-            let ang_b = ang + side_b * rng.range_f32(0.5, 1.1);
-            let dir_b = Vec3::new(ang_b.cos(), ang_b.sin(), 0.0);
-            let pb = p_top.lerp(p1, tb) + dir_b * (target_h * rng.range_f32(0.02, 0.05));
-            rosette_tips.push((id1, pb, (dir_b * 0.55 + Vec3::Z * 0.80).normalize(), rng.range_f32(0.52, 0.78)));
-        }
+        let id = push_seg(&mut segments, Some(trunk3), 1, p_top, p1a, target_h * 0.026, target_h * 0.020, false, 0.3);
+        let id1 = push_seg(&mut segments, Some(id), 1, p1a, p1, target_h * 0.020, target_h * 0.014, false, 0.3);
+        rosette_tips.push((id1, p1, (dir * 0.35 + Vec3::Z * 0.90).normalize(), rng.range_f32(0.90, 1.15)));
 
-        // 2-3 secondary arms branching off the fork at irregular heights
-        let arm_n = 2 + (rng.next_u64() % 2) as usize;
-        for a in 0..arm_n {
-            let t = rng.range_f32(0.30, 0.78);
-            let p_arm = p_top.lerp(p1, t);
-            let side = if rng.next_u64() % 2 == 0 { 1.0 } else { -1.0 };
-            let ang2 = ang + side * rng.range_f32(0.55, 1.25);
-            let dir2 = Vec3::new(ang2.cos(), ang2.sin(), 0.0);
-            let reach2 = target_h * rng.range_f32(0.09, 0.19);
-            let max_rise2 = (target_h * 0.94 - p_arm.z).max(target_h * 0.08);
-            let rise2 = (target_h * rng.range_f32(0.12, 0.26)).min(max_rise2);
-            let p2 = p_arm + dir2 * reach2 + Vec3::new(0.0, 0.0, rise2);
-            let parent2 = if t < 0.5 { id } else { id1 };
-            let id2 = push_seg(&mut segments, Some(parent2), 2, p_arm, p2, target_h * 0.030, target_h * 0.020, false, 0.4);
-            rosette_tips.push((id2, p2, (dir2 * 0.45 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.75, 1.10)));
+        // one secondary limb per fork
+        let t = rng.range_f32(0.35, 0.70);
+        let p_arm = p_top.lerp(p1, t);
+        let side = if rng.next_u64() % 2 == 0 { 1.0 } else { -1.0 };
+        let ang2 = ang + side * rng.range_f32(0.55, 1.15);
+        let dir2 = Vec3::new(ang2.cos(), ang2.sin(), 0.0);
+        let reach2 = target_h * rng.range_f32(0.10, 0.19);
+        let max_rise2 = (target_h * 0.94 - p_arm.z).max(target_h * 0.08);
+        let rise2 = (target_h * rng.range_f32(0.12, 0.24)).min(max_rise2);
+        let p2 = p_arm + dir2 * reach2 + Vec3::new(0.0, 0.0, rise2);
+        let parent2 = if t < 0.5 { id } else { id1 };
+        let id2 = push_seg(&mut segments, Some(parent2), 2, p_arm, p2, target_h * 0.016, target_h * 0.011, false, 0.25);
+        rosette_tips.push((id2, p2, (dir2 * 0.45 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.78, 1.02)));
 
-            // occasional tertiary twig off the secondary arm
-            if rng.next_u64() % 2 == 0 {
-                let p_arm2 = p_arm.lerp(p2, rng.range_f32(0.45, 0.70));
-                let side2 = if a == 0 { -side } else { side };
-                let ang3 = ang2 + side2 * rng.range_f32(0.50, 1.10);
-                let dir3 = Vec3::new(ang3.cos(), ang3.sin(), 0.0);
-                let max_rise3 = (target_h * 0.96 - p_arm2.z).max(target_h * 0.06);
-                let rise3 = (target_h * rng.range_f32(0.10, 0.20)).min(max_rise3);
-                let p3 = p_arm2 + dir3 * (target_h * rng.range_f32(0.07, 0.14)) + Vec3::new(0.0, 0.0, rise3);
-                let id3 = push_seg(&mut segments, Some(id2), 3, p_arm2, p3, target_h * 0.020, target_h * 0.014, false, 0.3);
-                rosette_tips.push((id3, p3, (dir3 * 0.50 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.65, 0.95)));
-            }
-        }
+        // one side rosette partway up the fork arm
+        let tb = rng.range_f32(0.45, 0.75);
+        let ang_b = ang + side * rng.range_f32(0.45, 0.95);
+        let dir_b = Vec3::new(ang_b.cos(), ang_b.sin(), 0.0);
+        let pb = p_top.lerp(p1, tb) + dir_b * (target_h * rng.range_f32(0.02, 0.05));
+        rosette_tips.push((id1, pb, (dir_b * 0.55 + Vec3::Z * 0.80).normalize(), rng.range_f32(0.65, 0.85)));
     }
 
     let mut mesh = FloraMesh::new();
@@ -859,7 +839,7 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
 
     let mut blade_prim = MeshPrimitive::new("joshua_blades", 1, true);
     for &(seg_id, tip, _, rscale) in &rosette_tips {
-        let spike_len = target_h * 0.26 * rscale;
+        let spike_len = target_h * 0.23 * rscale;
         let count = (16.0 + 16.0 * rscale) as usize;
         let rosette_tint = rng.range_f32(0.82, 1.18);
         for s in 0..count {
