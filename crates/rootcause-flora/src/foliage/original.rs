@@ -200,19 +200,19 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
     let tip = Vec2::new(67., 105.);
     canvas.twig(base, tip, 1.8);
     if species == EuropeanLarch {
-        for i in 0..6 {
-            let t = (i as f32 + 0.7) / 7.;
+        for i in 0..8 {
+            let t = (i as f32 + 0.7) / 9.;
             let spur = base.lerp(tip, t) + Vec2::new(if i % 2 == 0 { -5. } else { 5. }, 2.);
             canvas.twig(base.lerp(tip, t), spur, 1.);
-            for k in 0..20 {
-                let a = k as f32 * TAU / 20. + rng.range_f32(-0.10, 0.10);
-                let reach = rng.range_f32(17., 28.) * (0.65 + 0.35 * (PI * t).sin());
+            for k in 0..30 {
+                let a = k as f32 * TAU / 30. + rng.range_f32(-0.10, 0.10);
+                let reach = rng.range_f32(20., 34.) * (0.65 + 0.35 * (PI * t).sin());
                 let direction = Vec2::from_angle(a) * Vec2::new(1., 0.65) + Vec2::Y * 0.48;
                 canvas.paint(
                     Blade::Needle,
                     spur,
                     spur + direction * reach,
-                    1.1,
+                    1.4,
                     rng.range_f32(0.8, 1.15),
                 );
             }
@@ -225,32 +225,32 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
             let end = node + Vec2::new(43. * side, 40.);
             canvas.twig(node, end, 1.);
             let dir = (end - node).normalize();
-            for i in 0..18 {
-                let t = (i as f32 + 0.5) / 19.;
+            for i in 0..26 {
+                let t = (i as f32 + 0.5) / 27.;
                 let origin = node.lerp(end, t);
                 let flank = if i % 2 == 0 { 1. } else { -1. };
-                let reach = 13. * (0.60 + 0.4 * (PI * t).sin());
+                let reach = 15. * (0.60 + 0.4 * (PI * t).sin());
                 canvas.paint(
                     Blade::Needle,
                     origin,
                     origin + (dir.perp() * flank + 0.58 * dir) * reach,
-                    1.1,
+                    1.35,
                     rng.range_f32(0.86, 1.04),
                 );
             }
         }
     }
     let fascicle = matches!(species, ScotsPine | AlpineShrub);
-    let count = if fascicle { 38 } else { 51 };
+    let count = if fascicle { 64 } else if species == NorwaySpruce { 170 } else { 108 };
     for i in 0..count {
         let t = (i as f32 + 0.5) / count as f32;
         let node = base.lerp(tip, t);
         let side = if i % 2 == 0 { -1. } else { 1. };
         let length = match species {
             CoastalRedwood => 34. * (0.48 + 0.52 * (PI * t).sin()),
-            NorwaySpruce => rng.range_f32(11., 26.),
-            AlpineShrub => rng.range_f32(19., 31.),
-            _ => rng.range_f32(29., 47.),
+            NorwaySpruce => rng.range_f32(18., 36.),
+            AlpineShrub => rng.range_f32(22., 36.),
+            _ => rng.range_f32(32., 52.),
         };
         let elevation = match species {
             CoastalRedwood => 0.15 + 0.5 * t,
@@ -271,9 +271,11 @@ fn needle_shoot(canvas: &mut Canvas, species: SpeciesPreset, rng: &mut Determini
                 node,
                 end,
                 if species == CoastalRedwood {
-                    1.65
+                    1.9
+                } else if species == NorwaySpruce {
+                    1.8
                 } else {
-                    1.15
+                    1.4
                 },
                 rng.range_f32(0.80, 1.16),
             );
