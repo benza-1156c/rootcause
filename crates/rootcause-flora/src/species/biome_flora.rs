@@ -723,6 +723,16 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
         let id = push_seg(&mut segments, Some(trunk2), 1, p_mid2, p1a, target_h * 0.050, target_h * 0.040, false, 0.4);
         let id1 = push_seg(&mut segments, Some(id), 1, p1a, p1, target_h * 0.040, target_h * 0.030, false, 0.4);
         rosette_tips.push((id1, p1, (dir * 0.35 + Vec3::Z * 0.90).normalize(), rng.range_f32(0.85, 1.15)));
+        // clustered side rosettes along the fork arm (dense multi-rosette
+        // heads instead of one sparse star at the very tip)
+        for _br in 0..2usize {
+            let tb = rng.range_f32(0.40, 0.78);
+            let side_b = if rng.next_u64() % 2 == 0 { 1.0 } else { -1.0 };
+            let ang_b = ang + side_b * rng.range_f32(0.5, 1.1);
+            let dir_b = Vec3::new(ang_b.cos(), ang_b.sin(), 0.0);
+            let pb = p_mid2.lerp(p1, tb) + dir_b * (target_h * rng.range_f32(0.02, 0.05));
+            rosette_tips.push((id1, pb, (dir_b * 0.55 + Vec3::Z * 0.80).normalize(), rng.range_f32(0.52, 0.78)));
+        }
 
         // 1-2 secondary arms branching off the fork at irregular heights
         let arm_n = 1 + (rng.next_u64() % 2) as usize;
@@ -779,8 +789,8 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
     let mut blade_prim = MeshPrimitive::new("joshua_blades", 1, true);
     for &(seg_id, tip, _, rscale) in &rosette_tips {
         let spike_len = target_h * 0.22 * rscale;
-        let count = (18.0 + 12.0 * rscale) as usize;
-        let rosette_tint = rng.range_f32(0.88, 1.12);
+        let count = (22.0 + 14.0 * rscale) as usize;
+        let rosette_tint = rng.range_f32(0.86, 1.14);
         for s in 0..count {
             let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.15, 0.15);
             let elev = rng.range_f32(-0.35, 1.25);
@@ -792,7 +802,7 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
             // blades shorter -> reads as a rosette instead of a starburst
             let layer = 1.05 - 0.40 * ((elev + 0.35) / 1.60).clamp(0.0, 1.0);
             let blen = spike_len * layer * rng.range_f32(0.85, 1.12);
-            let hw = blen * 0.085;
+            let hw = blen * 0.095;
             let base_v = blade_prim.vertices.len() as u32;
             let j = [seg_id as u16, 0, 0, 0];
             let wt = [1.0, 0.0, 0.0, 0.0];
@@ -890,10 +900,15 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
         false,
         0.0,
     );
-    for s in 0..11usize {
-        let ang = (s as f32 / 11.0) * TAU + rng.range_f32(-0.28, 0.28);
+    // per-seed clump habit: stem count / reach / leaf density vary so two
+    // creosote instances from different seeds read as distinct shrubs
+    let n_stems = 8usize + (rng.next_u64() % 6) as usize;
+    let clump_scale = rng.range_f32(0.86, 1.14);
+    let n_leaves = 9usize + (rng.next_u64() % 6) as usize;
+    for s in 0..n_stems {
+        let ang = (s as f32 / n_stems as f32) * TAU + rng.range_f32(-0.28, 0.28);
         let dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
-        let reach = target_h * rng.range_f32(0.50, 0.92);
+        let reach = target_h * rng.range_f32(0.50, 0.92) * clump_scale;
         let p0 = Vec3::new(0.0, 0.0, target_h * 0.10);
         let p1 = p0 + dir * (reach * 0.48) + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.32, 0.54));
         let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.62, 0.96));
@@ -903,9 +918,9 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
         // stem: small leaf clusters spaced along visible dark twigs (creosote
         // reads twiggy/olive, not as one dense round blob).
         let p_mid = p1.lerp(p2, 0.52);
-        tips.push((s1, p1, (dir * 0.7 + Vec3::Z * 0.7).normalize(), target_h * 0.31));
-        tips.push((s2, p_mid, (dir * 0.6 + Vec3::Z * 0.8).normalize(), target_h * 0.33));
-        tips.push((s2, p2, (dir * 0.5 + Vec3::Z * 0.85).normalize(), target_h * 0.35));
+        tips.push((s1, p1, (dir * 0.7 + Vec3::Z * 0.7).normalize(), target_h * 0.31 * clump_scale));
+        tips.push((s2, p_mid, (dir * 0.6 + Vec3::Z * 0.8).normalize(), target_h * 0.33 * clump_scale));
+        tips.push((s2, p2, (dir * 0.5 + Vec3::Z * 0.85).normalize(), target_h * 0.35 * clump_scale));
         // side twig off the outer half of the stem
         let tw_side = if s % 2 == 0 { 1.0 } else { -1.0 };
         let ang_tw = ang + tw_side * rng.range_f32(0.55, 1.05);
@@ -916,8 +931,8 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
             + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.10, 0.22));
         let s3 = push_seg(&mut segments, Some(s2), 3, p_tw0, p_tw1, target_h * 0.010, target_h * 0.006, false, 0.3);
         let p_tw_mid = p_tw0.lerp(p_tw1, 0.55);
-        tips.push((s3, p_tw_mid, (dir_tw * 0.6 + Vec3::Z * 0.8).normalize(), target_h * 0.29));
-        tips.push((s3, p_tw1, (dir_tw * 0.5 + Vec3::Z * 0.85).normalize(), target_h * 0.32));
+        tips.push((s3, p_tw_mid, (dir_tw * 0.6 + Vec3::Z * 0.8).normalize(), target_h * 0.29 * clump_scale));
+        tips.push((s3, p_tw1, (dir_tw * 0.5 + Vec3::Z * 0.85).normalize(), target_h * 0.32 * clump_scale));
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.4, 7.5e9, 740.0, 4.1);
@@ -971,7 +986,7 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
             // self-shadow / dark blue-grey patch artifacts). Each leaf gets
             // its own UV cell so the exporter's vertex-colour bake keeps the
             // per-leaf tint variation instead of averaging one flat colour.
-            for _l in 0..12usize {
+            for _l in 0..n_leaves {
                 let theta = rng.range_f32(0.0, TAU);
                 let zc = rng.range_f32(-0.45, 1.0);
                 let rxy = (1.0 - zc * zc).max(0.0).sqrt();
