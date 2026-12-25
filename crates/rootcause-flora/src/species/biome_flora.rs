@@ -694,6 +694,21 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
     let root_id = push_seg(&mut segments, None, 0, Vec3::ZERO, p_mid, target_h * 0.074, target_h * 0.060, false, 0.0);
     let trunk2 = push_seg(&mut segments, Some(root_id), 0, p_mid, p_mid2, target_h * 0.060, target_h * 0.050, false, 0.0);
 
+    // 1-2 low side arms off the trunk for an irregular (non-Y) silhouette
+    let low_arms = 1 + (rng.next_u64() % 2) as usize;
+    for _la in 0..low_arms {
+        let t = rng.range_f32(0.35, 0.75);
+        let p_arm = p_mid.lerp(p_mid2, t);
+        let ang = rng.range_f32(0.0, TAU);
+        let dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
+        let reach = target_h * rng.range_f32(0.12, 0.22);
+        let max_rise = (target_h * 0.86 - p_arm.z).max(target_h * 0.08);
+        let rise = (target_h * rng.range_f32(0.16, 0.30)).min(max_rise);
+        let p_end = p_arm + dir * reach + Vec3::new(0.0, 0.0, rise);
+        let id = push_seg(&mut segments, Some(trunk2), 1, p_arm, p_end, target_h * 0.032, target_h * 0.020, false, 0.4);
+        rosette_tips.push((id, p_end, (dir * 0.45 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.65, 0.90)));
+    }
+
     // 4-5 irregular main forks (random azimuth/elevation/reach, no radial symmetry)
     let forks = 4usize + (rng.next_u64() % 2) as usize;
     let base_ang = rng.range_f32(0.0, TAU);
@@ -877,13 +892,21 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.4, 7.5e9, 740.0, 4.1);
-    let tex = shoot_texture(SpeciesPreset::CreosoteShrub, params.season, [92, 104, 68], params.seed ^ 0xC8E0);
-    build_card_flora(
-        "creosote_shrub",
-        params,
-        segments,
-        &tips,
-        target_h,
+
+    let mut mesh = FloraMesh::new();
+    mesh.materials.push(MaterialSpec {
+        name: "creosote_shrub_bark".to_string(),
+        base_color: [1.0, 1.0, 1.0, 1.0],
+        roughness: 0.88,
+        metallic: 0.0,
+        alpha_mode: AlphaMode::Opaque,
+        double_sided: false,
+        texture_index: None,
+    });
+    let mut wood_prim = MeshPrimitive::new("creosote_shrub_wood", 0, false);
+    append_branch_tubes(
+        &mut wood_prim,
+        &segments,
         TubeStyle {
             base_color: [0.34, 0.30, 0.23],
             upper_color: [0.42, 0.37, 0.28],
@@ -894,12 +917,92 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
             ring_ridge_amp: 0.0,
             ring_ridge_freq: 0.0,
         },
-        tex,
-        [0.44, 0.48, 0.32],
-        [0.58, 0.60, 0.40],
-        4,
-        &mut rng,
-    )
+        target_h,
+    );
+    let wood_manifold = audit_manifold(&wood_prim.vertices, &wood_prim.indices);
+
+    mesh.materials.push(MaterialSpec {
+        name: "creosote_shrub_foliage".to_string(),
+        base_color: [1.0, 1.0, 1.0, 1.0],
+        roughness: 0.80,
+        metallic: 0.0,
+        alpha_mode: AlphaMode::Opaque,
+        double_sided: true,
+        texture_index: None,
+    });
+    let mut leaf_prim = MeshPrimitive::new("creosote_shrub_leaves", 1, true);
+    let leaf_on = params.season != Season::Winter || params.species.keeps_winter_foliage();
+    if leaf_on {
+        for &(seg_id, pos, dir, size) in &tips {
+            // 3D leaf volume: many folded diamond leaves scattered in a
+            // 3D shell around each tip (no big alpha cards -> no card
+            // self-shadow / dark blue-grey patch artifacts). Each leaf gets
+            // its own UV cell so the exporter's vertex-colour bake keeps the
+            // per-leaf tint variation instead of averaging one flat colour.
+            for _l in 0..48usize {
+                let theta = rng.range_f32(0.0, TAU);
+                let zc = rng.range_f32(-0.45, 1.0);
+                let rxy = (1.0 - zc * zc).max(0.0).sqrt();
+                let off_dir = Vec3::new(theta.cos() * rxy, theta.sin() * rxy, zc);
+                // bias toward the outer shell so the silhouette is leafy and
+                // the interior stays airy (less leaf-on-leaf shadow crush)
+                let rr = 0.38 + 0.62 * rng.range_f32(0.0, 1.0).sqrt();
+                let off = off_dir * (size * rr);
+                let base = pos + off + dir * (size * 0.08);
+                let mut ldir = off_dir * 0.8
+                    + dir * 0.35
+                    + Vec3::new(
+                        rng.range_f32(-0.25, 0.25),
+                        rng.range_f32(-0.25, 0.25),
+                        rng.range_f32(-0.10, 0.35),
+                    );
+                if ldir.length_squared() < 1e-4 {
+                    ldir = Vec3::Z;
+                }
+                let ldir = ldir.normalize();
+                let side = ldir.cross(Vec3::Z).normalize_or_zero();
+                let side = if side.length_squared() > 0.1 { side } else { Vec3::X };
+                let nrm = side.cross(ldir).normalize_or_zero();
+                let llen = size * rng.range_f32(0.20, 0.34);
+                let hw = llen * rng.range_f32(0.30, 0.42);
+                let tint = rng.range_f32(0.0, 1.0);
+                let c0 = [0.24 + 0.06 * tint, 0.35 + 0.08 * tint, 0.13 + 0.04 * tint, 1.0];
+                let c1 = [0.40 + 0.09 * tint, 0.55 + 0.11 * tint, 0.21 + 0.06 * tint, 1.0];
+                let j = [seg_id as u16, 0, 0, 0];
+                let wt = [1.0, 0.0, 0.0, 0.0];
+                // unique UV cell per leaf (40x40 grid)
+                let cell = leaf_prim.vertices.len() / 4;
+                let cu = (cell % 40) as f32 / 40.0 + 0.0125;
+                let cv = ((cell / 40) % 40) as f32 / 40.0 + 0.0125;
+                let hu = 0.011;
+                let hv = 0.011;
+                let mid = base + ldir * (llen * 0.45);
+                let tip = base + ldir * llen;
+                let b = leaf_prim.vertices.len() as u32;
+                leaf_prim.vertices.push(Vertex::new(base, nrm, [cu, cv - hv], c0, j, wt));
+                leaf_prim.vertices.push(Vertex::new(mid - side * hw, nrm, [cu - hu, cv], c0, j, wt));
+                leaf_prim.vertices.push(Vertex::new(mid + side * hw, nrm, [cu + hu, cv], c0, j, wt));
+                leaf_prim.vertices.push(Vertex::new(tip, nrm, [cu, cv + hv], c1, j, wt));
+                leaf_prim.indices.extend_from_slice(&[b, b + 1, b + 2, b + 1, b + 3, b + 2]);
+            }
+        }
+    }
+    let skeleton = BotanicalSkeleton {
+        species: params.species,
+        age,
+        season: params.season,
+        segments,
+    };
+    mesh.primitives.push(wood_prim);
+    mesh.primitives.push(leaf_prim);
+    let floating_leaves = audit_floating_leaves(&mesh, &skeleton, 1.6);
+    GeneratedFlora {
+        skeleton,
+        mesh,
+        wood_manifold,
+        floating_leaves,
+        silhouette_iou: None,
+    }
 }
 
 /// 8. Mediterranean Maquis / Chaparral Bush (`Pistacia lentiscus`): dense dark-olive dome shrub.
