@@ -1073,8 +1073,12 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
     // with coherent wind lean and golden-straw + meadow-green color diversity — zero polka-dot clumps!)
     // per-seed clump habit: sub-tuft count, spread and blade density vary so
     // instances from different seeds read as distinct clumps
-    let n_tufts = rng.range_usize(7, 11);
-    let patch_r = target_h * rng.range_f32(1.75, 2.45);
+    // per-seed clump habit: wide/low vs narrow/tall clumps + different dry
+    // straw share so grass variants from different seeds read as distinct
+    let n_tufts = rng.range_usize(6, 12);
+    let habit_w = rng.range_f32(0.70, 1.32);
+    let habit_h = rng.range_f32(0.84, 1.18);
+    let patch_r = target_h * rng.range_f32(1.75, 2.45) * habit_w;
     let mut centers = Vec::with_capacity(n_tufts);
     centers.push(Vec3::ZERO);
     for t_idx in 1..n_tufts {
@@ -1101,7 +1105,7 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
         let side = Vec3::new(-dir.y, dir.x, 0.0);
         let rad = target_h * rng.range_f32(0.02, 0.28);
         let p0 = center + raw_dir * rad + Vec3::new(0.0, 0.0, 0.01);
-        let mut h = target_h * rng.range_f32(0.42, 1.12);
+        let mut h = target_h * rng.range_f32(0.42, 1.12) * habit_h;
         if b % 17 == 0 {
             h *= 1.25;   // occasional taller hero blade above the clump
         }
@@ -1109,8 +1113,14 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
         let p1 = p0 + dir * (reach * 0.45) + Vec3::new(0.0, 0.0, h * 0.95);
         let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, h * rng.range_f32(0.28, 0.60));
         let w0 = target_h * rng.range_f32(0.024, 0.046);
-        // 35% dry warm golden straw blades blended organically into fresh sunlit green blades
-        let dry_mix = if b % 3 == 0 { rng.range_f32(0.42, 0.85) } else { rng.range_f32(0.0, 0.24) };
+        // dry warm golden straw blades blended organically into fresh sunlit
+        // green blades; per-seed straw share varies the clump colour
+        let dry_share = rng.range_f32(0.12, 0.62);
+        let dry_mix = if rng.range_f32(0.0, 1.0) < dry_share {
+            rng.range_f32(0.42, 0.85)
+        } else {
+            rng.range_f32(0.0, 0.24)
+        };
         let shade = rng.range_f32(0.72, 1.30);
         let b_base = base_col.lerp(straw_col * 0.52, dry_mix * 0.65) * shade;
         let b_tip = tip_col.lerp(straw_col, dry_mix) * shade;
