@@ -93,6 +93,14 @@ fn build_standard_tree_mesh(
 
     let mut fol_prim = MeshPrimitive::new(format!("{name_prefix}_foliage"), 1, true);
     let leafy_tips = if leaf_on { tips } else { &[] };
+    let conifer = matches!(
+        params.species,
+        SpeciesPreset::CoastalRedwood
+            | SpeciesPreset::NorwaySpruce
+            | SpeciesPreset::EuropeanLarch
+            | SpeciesPreset::ScotsPine
+            | SpeciesPreset::AlpineShrub
+    );
     for &(seg_id, pos, dir, size) in leafy_tips {
         // Cluster 4 intersecting/angled spray cards per terminal twig for rich, full botanical canopies
         let base_fwd = dir.normalize_or_zero();
@@ -100,7 +108,9 @@ fn build_standard_tree_mesh(
         let side = if side.length_squared() > 0.2 { side } else { Vec3::X };
         let up = side.cross(base_fwd).normalize_or_zero();
 
-        for cl in 0..6usize {
+        // conifers: 5 smaller pads tilted more steeply up/down so whorls read
+        // as drooping boughs instead of a stack of horizontal discs
+        for cl in 0..if conifer { 5usize } else { 6usize } {
             let t = rng.next_f32();
             let tint = [
                 card_tint_a[0] + (card_tint_b[0] - card_tint_a[0]) * t,
@@ -109,14 +119,17 @@ fn build_standard_tree_mesh(
                 1.0,
             ];
             let yaw_off = (cl as f32 * (TAU / 6.0)) + rng.range_f32(-0.40, 0.40);
-            let fwd_c = (base_fwd * yaw_off.cos() + side * yaw_off.sin() + up * rng.range_f32(-0.22, 0.32))
+            let (fwd_lo, fwd_hi, up_amp) = if conifer { (-0.42, 0.18, 0.62) } else { (-0.22, 0.32, 0.38) };
+            let fwd_c = (base_fwd * yaw_off.cos() + side * yaw_off.sin() + up * rng.range_f32(fwd_lo, fwd_hi))
                 .normalize_or_zero();
-            let up_c = (Vec3::Z + side * rng.range_f32(-0.38, 0.38)).normalize_or_zero();
+            let up_c = (Vec3::Z + side * rng.range_f32(-up_amp, up_amp)
+                + base_fwd * rng.range_f32(-0.18, 0.18))
+                .normalize_or_zero();
             let offset = (side * rng.range_f32(-0.14, 0.14)
                 + base_fwd * rng.range_f32(-0.14, 0.08)
                 + up * rng.range_f32(-0.10, 0.12))
                 * size;
-            let sz_c = (size * rng.range_f32(0.84, 1.12)).min(1.42);
+            let sz_c = (size * rng.range_f32(0.84, 1.12)).min(if conifer { 1.02 } else { 1.42 });
             append_folded_spray_card(
                 &mut fol_prim,
                 pos + offset,
@@ -222,22 +235,23 @@ fn generate_coastal_redwood(params: &TreeParams) -> GeneratedFlora {
         );
     }
 
-    // Conical spire of tiered horizontal-to-gently-drooping whorls from 28% height to apex
-    let whorls = 11usize;
+    // Conical spire of irregular drooping whorls from 26% height to apex
+    let whorls = 13usize;
     for w in 0..whorls {
-        let frac = 0.28 + 0.69 * (w as f32 / (whorls - 1) as f32);
+        let jf = rng.range_f32(-0.022, 0.022);
+        let frac = (0.26 + 0.72 * (w as f32 / (whorls - 1) as f32) + jf).clamp(0.24, 0.985);
         let seg_idx = ((frac * trunk_steps as f32).floor() as usize).min(trunk_steps - 1);
         let anchor = trunk_pts[seg_idx + 1];
         let cone_t = 1.0 - (frac - 0.25) / 0.75;
-        let limb_len = target_h * (0.07 + 0.16 * cone_t.powf(0.85));
-        let limbs_in_whorl = if w < 7 { 5 } else { 4 };
-        let phase = w as f32 * 0.72;
+        let limb_len = target_h * (0.07 + 0.16 * cone_t.powf(0.85)) * rng.range_f32(0.84, 1.16);
+        let limbs_in_whorl = if w < 8 { 6 } else { 5 };
+        let phase = w as f32 * 0.72 + rng.range_f32(-0.30, 0.30);
 
         for k in 0..limbs_in_whorl {
             let ang = phase + (k as f32 / limbs_in_whorl as f32) * TAU + rng.range_f32(-0.22, 0.22);
             let horiz = Vec3::new(ang.cos(), ang.sin(), 0.0);
-            let mid = anchor + horiz * (limb_len * 0.55) + Vec3::new(0.0, 0.0, -limb_len * 0.12);
-            let tip = anchor + horiz * limb_len + Vec3::new(0.0, 0.0, -limb_len * 0.04);
+            let mid = anchor + horiz * (limb_len * 0.55) + Vec3::new(0.0, 0.0, -limb_len * 0.20);
+            let tip = anchor + horiz * limb_len + Vec3::new(0.0, 0.0, -limb_len * 0.15 + rng.range_f32(-0.04, 0.04));
             let r_b = (limb_len * 0.055).max(0.032);
             let id1 = push_seg(
                 &mut segments,
@@ -261,9 +275,10 @@ fn generate_coastal_redwood(params: &TreeParams) -> GeneratedFlora {
                 false,
                 4.0,
             );
-            let pad = (limb_len * 0.34).clamp(0.55, 1.45);
-            tips.push((id1, mid, (horiz + Vec3::Z * 0.15).normalize(), pad * 0.90));
-            tips.push((id2, tip, (horiz + Vec3::Z * 0.22).normalize(), pad));
+            let pad = (limb_len * 0.34).clamp(0.55, 1.25);
+            tips.push((id1, anchor.lerp(mid, 0.62), (horiz + Vec3::Z * 0.05).normalize(), pad * 0.80));
+            tips.push((id1, mid, (horiz + Vec3::Z * 0.12).normalize(), pad * 0.90));
+            tips.push((id2, tip, (horiz + Vec3::Z * 0.18).normalize(), pad));
             // Real woody side feather twigs anchoring side needle pads cleanly
             let side = Vec3::new(-horiz.y, horiz.x, 0.0);
             let branch_hub = mid.lerp(tip, 0.52);

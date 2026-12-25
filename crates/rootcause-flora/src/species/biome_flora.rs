@@ -999,8 +999,8 @@ fn generate_creosote_shrub(params: &TreeParams) -> GeneratedFlora {
                     .normalize_or_zero();
                 let side = if side.length_squared() > 0.1 { side } else { side0 };
                 let nrm = side.cross(ldir).normalize_or_zero();
-                let llen = size * rng.range_f32(0.22, 0.38);
-                let hw = llen * rng.range_f32(0.32, 0.44);
+                let llen = size * rng.range_f32(0.24, 0.40);
+                let hw = llen * rng.range_f32(0.20, 0.29);
                 let tint = rng.range_f32(0.0, 1.0);
                 let c0 = [0.40 + 0.08 * tint, 0.54 + 0.10 * tint, 0.24 + 0.05 * tint, 1.0];
                 let c1 = [0.60 + 0.12 * tint, 0.76 + 0.14 * tint, 0.34 + 0.07 * tint, 1.0];
