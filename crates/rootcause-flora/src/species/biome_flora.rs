@@ -684,27 +684,60 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
     let age = params.age.clamp(0.15, 1.0);
     let target_h = params.height_m.unwrap_or_else(|| 1.2 + 2.8 * age);
 
-    let mut segments = Vec::with_capacity(40);
-    let mut rosette_tips = Vec::new();
-    let p_mid = Vec3::new(0.0, 0.0, target_h * 0.45);
-    let root_id = push_seg(&mut segments, None, 0, Vec3::ZERO, p_mid, target_h * 0.068, target_h * 0.056, false, 0.0);
+    let mut segments = Vec::with_capacity(64);
+    let mut rosette_tips: Vec<(u32, Vec3, Vec3, f32)> = Vec::new();
+    // Gnarled leaning trunk: two segments with an organic kink.
+    let lean_ang = rng.range_f32(0.0, TAU);
+    let lean = Vec3::new(lean_ang.cos(), lean_ang.sin(), 0.0) * (target_h * rng.range_f32(0.03, 0.07));
+    let p_mid = Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.40, 0.48));
+    let p_mid2 = p_mid + lean + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.06, 0.10));
+    let root_id = push_seg(&mut segments, None, 0, Vec3::ZERO, p_mid, target_h * 0.074, target_h * 0.060, false, 0.0);
+    let trunk2 = push_seg(&mut segments, Some(root_id), 0, p_mid, p_mid2, target_h * 0.060, target_h * 0.050, false, 0.0);
 
-    let forks = 5usize;
+    // 4-5 irregular main forks (random azimuth/elevation/reach, no radial symmetry)
+    let forks = 4usize + (rng.next_u64() % 2) as usize;
+    let base_ang = rng.range_f32(0.0, TAU);
     for f in 0..forks {
-        let ang = (f as f32 / forks as f32) * TAU + rng.range_f32(-0.3, 0.3);
+        let ang = base_ang + (f as f32) * (TAU / forks as f32) + rng.range_f32(-0.45, 0.45);
         let dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
-        let p1 = p_mid + dir * (target_h * 0.24) + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.24, 0.48));
-        let id = push_seg(&mut segments, Some(root_id), 1, p_mid, p1, target_h * 0.048, target_h * 0.036, false, 0.4);
-        rosette_tips.push((id, p1, (dir * 0.5 + Vec3::Z * 0.85).normalize()));
-        // Joshua trees fork repeatedly into shaggy upward arms with a leaf
-        // rosette at every tip: add a secondary arm off each fork's midpoint.
-        let p_arm = p_mid.lerp(p1, 0.55);
-        let side = if f % 2 == 0 { 1.0 } else { -1.0 };
-        let ang2 = ang + rng.range_f32(0.6, 1.1) * side;
-        let dir2 = Vec3::new(ang2.cos(), ang2.sin(), 0.0);
-        let p2 = p_arm + dir2 * (target_h * 0.16) + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.18, 0.32));
-        let id2 = push_seg(&mut segments, Some(id), 2, p_arm, p2, target_h * 0.030, target_h * 0.022, false, 0.4);
-        rosette_tips.push((id2, p2, (dir2 * 0.5 + Vec3::Z * 0.85).normalize()));
+        let reach = target_h * rng.range_f32(0.15, 0.30);
+        let rise = (target_h * rng.range_f32(0.18, 0.40)).min((target_h * 0.90 - p_mid2.z).max(target_h * 0.10));
+        // two-segment curved fork
+        let p1a = p_mid2 + dir * (reach * 0.55) + Vec3::new(0.0, 0.0, rise * 0.45);
+        let p1 = p_mid2 + dir * reach + Vec3::new(0.0, 0.0, rise);
+        let id = push_seg(&mut segments, Some(trunk2), 1, p_mid2, p1a, target_h * 0.050, target_h * 0.040, false, 0.4);
+        let id1 = push_seg(&mut segments, Some(id), 1, p1a, p1, target_h * 0.040, target_h * 0.030, false, 0.4);
+        rosette_tips.push((id1, p1, (dir * 0.35 + Vec3::Z * 0.90).normalize(), rng.range_f32(0.85, 1.15)));
+
+        // 1-2 secondary arms branching off the fork at irregular heights
+        let arm_n = 1 + (rng.next_u64() % 2) as usize;
+        for a in 0..arm_n {
+            let t = rng.range_f32(0.35, 0.75);
+            let p_arm = p_mid2.lerp(p1, t);
+            let side = if rng.next_u64() % 2 == 0 { 1.0 } else { -1.0 };
+            let ang2 = ang + side * rng.range_f32(0.55, 1.25);
+            let dir2 = Vec3::new(ang2.cos(), ang2.sin(), 0.0);
+            let reach2 = target_h * rng.range_f32(0.09, 0.19);
+            let max_rise2 = (target_h * 0.94 - p_arm.z).max(target_h * 0.08);
+            let rise2 = (target_h * rng.range_f32(0.12, 0.26)).min(max_rise2);
+            let p2 = p_arm + dir2 * reach2 + Vec3::new(0.0, 0.0, rise2);
+            let parent2 = if t < 0.5 { id } else { id1 };
+            let id2 = push_seg(&mut segments, Some(parent2), 2, p_arm, p2, target_h * 0.030, target_h * 0.020, false, 0.4);
+            rosette_tips.push((id2, p2, (dir2 * 0.45 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.75, 1.10)));
+
+            // occasional tertiary twig off the secondary arm
+            if rng.next_u64() % 3 == 0 {
+                let p_arm2 = p_arm.lerp(p2, rng.range_f32(0.45, 0.70));
+                let side2 = if a == 0 { -side } else { side };
+                let ang3 = ang2 + side2 * rng.range_f32(0.50, 1.10);
+                let dir3 = Vec3::new(ang3.cos(), ang3.sin(), 0.0);
+                let max_rise3 = (target_h * 0.96 - p_arm2.z).max(target_h * 0.06);
+                let rise3 = (target_h * rng.range_f32(0.10, 0.20)).min(max_rise3);
+                let p3 = p_arm2 + dir3 * (target_h * rng.range_f32(0.07, 0.14)) + Vec3::new(0.0, 0.0, rise3);
+                let id3 = push_seg(&mut segments, Some(id2), 3, p_arm2, p3, target_h * 0.020, target_h * 0.014, false, 0.3);
+                rosette_tips.push((id3, p3, (dir3 * 0.50 + Vec3::Z * 0.85).normalize(), rng.range_f32(0.65, 0.95)));
+            }
+        }
     }
 
     let mut mesh = FloraMesh::new();
@@ -720,7 +753,7 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
     mesh.textures.push(blade_surface(SpeciesPreset::TussockGrass));
     mesh.materials.push(MaterialSpec {
         name: "joshua_blades".to_string(),
-        base_color: [0.34, 0.46, 0.20, 1.0],
+        base_color: [0.30, 0.38, 0.18, 1.0],
         roughness: 0.68,
         metallic: 0.0,
         alpha_mode: AlphaMode::Opaque,
@@ -729,9 +762,10 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
     });
 
     let mut blade_prim = MeshPrimitive::new("joshua_blades", 1, true);
-    let spike_len = target_h * 0.22;
-    for &(seg_id, tip, _) in &rosette_tips {
-        for s in 0..22usize {
+    for &(seg_id, tip, _, rscale) in &rosette_tips {
+        let spike_len = target_h * 0.22 * rscale;
+        let count = (14.0 + 10.0 * rscale) as usize;
+        for s in 0..count {
             let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.15, 0.15);
             let elev = rng.range_f32(-0.35, 1.25);
             let dir = Vec3::new(theta.cos() * elev.cos(), theta.sin() * elev.cos(), elev.sin()).normalize();
@@ -742,8 +776,8 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
             let base_v = blade_prim.vertices.len() as u32;
             let j = [seg_id as u16, 0, 0, 0];
             let wt = [1.0, 0.0, 0.0, 0.0];
-            let col0 = [0.20, 0.30, 0.14, 1.0];
-            let col1 = [0.34, 0.44, 0.22, 1.0];
+            let col0 = [0.19, 0.27, 0.13, 1.0];
+            let col1 = [0.31, 0.39, 0.20, 1.0];
             blade_prim.vertices.push(Vertex::new(tip - side * hw, nrm, [0.0, 0.0], col0, j, wt));
             blade_prim.vertices.push(Vertex::new(tip + side * hw, nrm, [1.0, 0.0], col0, j, wt));
             blade_prim.vertices.push(Vertex::new(tip + dir * spike_len, nrm, [0.5, 1.0], col1, j, wt));
@@ -757,8 +791,8 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
         &mut wood_prim,
         &segments,
         TubeStyle {
-            base_color: [0.30, 0.25, 0.18],
-            upper_color: [0.36, 0.31, 0.22],
+            base_color: [0.26, 0.23, 0.19],
+            upper_color: [0.32, 0.28, 0.22],
             transition_start: 0.2,
             transition_end: 0.8,
             root_flute_amp: 0.10,
