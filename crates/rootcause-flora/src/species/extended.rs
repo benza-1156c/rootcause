@@ -893,7 +893,7 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
     let mut blade_prim = MeshPrimitive::new("tussock_blades", 1, true);
     // Wide multi-tuft prairie/steppe grass carpet (7 organically scattered sub-tufts, 105 arching blades
     // with coherent wind lean and golden-straw + meadow-green color diversity — zero polka-dot clumps!)
-    let n_tufts = 7usize;
+    let n_tufts = 9usize;
     let patch_r = target_h * 2.15;
     let mut centers = Vec::with_capacity(n_tufts);
     centers.push(Vec3::ZERO);
@@ -905,31 +905,32 @@ fn generate_tussock_grass(params: &TreeParams) -> GeneratedFlora {
     let wind_ang = rng.range_f32(0.0, TAU);
     let wind_dir = Vec3::new(wind_ang.cos(), wind_ang.sin(), 0.0);
 
-    let blade_count = 105usize;
-    let base_col = Vec3::new(0.14, 0.24, 0.07);
+    let blade_count = 150usize;
+    let base_col = Vec3::new(0.22, 0.34, 0.11);
     let tip_col = match params.season {
-        Season::Autumn | Season::Winter => Vec3::new(0.60, 0.48, 0.18),
-        _ => Vec3::new(0.40, 0.50, 0.15),
+        Season::Autumn | Season::Winter => Vec3::new(0.72, 0.60, 0.26),
+        _ => Vec3::new(0.56, 0.66, 0.22),
     };
-    let straw_col = Vec3::new(0.64, 0.54, 0.22);
+    let straw_col = Vec3::new(0.80, 0.70, 0.32);
 
     for b in 0..blade_count {
         let center = centers[b % n_tufts];
-        let ang = (b as f32 * 2.399_963) + rng.range_f32(-0.28, 0.28);
+        let ang = (b as f32 * 2.399_963) + rng.range_f32(-0.55, 0.55);
         let raw_dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
         let dir = (raw_dir * 0.76 + wind_dir * 0.30).normalize_or_zero();
         let side = Vec3::new(-dir.y, dir.x, 0.0);
         let rad = target_h * rng.range_f32(0.02, 0.28);
         let p0 = center + raw_dir * rad + Vec3::new(0.0, 0.0, 0.01);
         let h = target_h * rng.range_f32(0.48, 1.24);
-        let reach = h * rng.range_f32(0.44, 0.92);
+        let reach = h * rng.range_f32(0.52, 1.05);
         let p1 = p0 + dir * (reach * 0.45) + Vec3::new(0.0, 0.0, h * 0.90);
-        let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, h * rng.range_f32(0.32, 0.68));
-        let w0 = target_h * rng.range_f32(0.022, 0.036);
+        let p2 = p0 + dir * reach + Vec3::new(0.0, 0.0, h * rng.range_f32(0.18, 0.52));
+        let w0 = target_h * rng.range_f32(0.032, 0.052);
         // 35% dry warm golden straw blades blended organically into fresh sunlit green blades
         let dry_mix = if b % 3 == 0 { rng.range_f32(0.42, 0.85) } else { rng.range_f32(0.0, 0.24) };
-        let b_base = base_col.lerp(straw_col * 0.52, dry_mix * 0.65);
-        let b_tip = tip_col.lerp(straw_col, dry_mix);
+        let shade = rng.range_f32(0.72, 1.30);
+        let b_base = base_col.lerp(straw_col * 0.52, dry_mix * 0.65) * shade;
+        let b_tip = tip_col.lerp(straw_col, dry_mix) * shade;
 
         let segs = 4usize;
         let base_v = blade_prim.vertices.len() as u32;
