@@ -114,10 +114,19 @@ fn build_standard_tree_mesh(
         let n_cards = if conifer { 5usize } else { 8usize };
         for cl in 0..n_cards {
             let t = rng.next_f32();
-            let tint = [
+            let base_tint = [
                 card_tint_a[0] + (card_tint_b[0] - card_tint_a[0]) * t,
                 card_tint_a[1] + (card_tint_b[1] - card_tint_a[1]) * t,
                 card_tint_a[2] + (card_tint_b[2] - card_tint_a[2]) * t,
+            ];
+            // per-card hue/value jitter (cool->warm) so each leaf cluster in a
+            // canopy differs instead of one flat painted colour
+            let jit = rng.range_f32(0.84, 1.14);
+            let warm = rng.range_f32(-0.05, 0.07);
+            let tint = [
+                (base_tint[0] * jit * (1.0 + warm)).clamp(0.0, 1.0),
+                (base_tint[1] * jit * (1.0 + 0.35 * warm)).clamp(0.0, 1.0),
+                (base_tint[2] * jit * (1.0 - 0.55 * warm)).clamp(0.0, 1.0),
                 1.0,
             ];
             let yaw_off = (cl as f32 * (TAU / n_cards as f32)) + rng.range_f32(-0.42, 0.42);
@@ -433,7 +442,7 @@ fn generate_silver_birch(params: &TreeParams) -> GeneratedFlora {
     let mean_rgb = match params.season {
         Season::Spring => [124, 168, 72],
         Season::Summer => [96, 138, 62],
-        Season::Autumn => [216, 178, 48], // radiant golden birch autumn
+        Season::Autumn => [196, 150, 52], // warm amber birch autumn (less pure yellow)
         Season::Winter => [146, 134, 108],
     };
     let tex = shoot_texture(params.species, params.season, mean_rgb, params.seed ^ 0xB18C);
@@ -551,7 +560,7 @@ fn generate_japanese_maple(params: &TreeParams) -> GeneratedFlora {
     let mean_rgb = match params.season {
         Season::Spring => [156, 48, 42],  // ruby spring flush
         Season::Summer => [128, 36, 38],  // classic burgundy Acer palmatum
-        Season::Autumn => [212, 42, 26],  // brilliant scarlet autumn
+        Season::Autumn => [178, 56, 40],  // crimson-rust autumn (less pure scarlet)
         Season::Winter => [124, 58, 42],
     };
     let tex = shoot_texture(params.species, params.season, mean_rgb, params.seed ^ 0xACE8);
@@ -663,7 +672,7 @@ fn generate_weeping_willow(params: &TreeParams) -> GeneratedFlora {
     let mean_rgb = match params.season {
         Season::Spring => [138, 174, 72],
         Season::Summer => [110, 152, 66],
-        Season::Autumn => [196, 172, 62],
+        Season::Autumn => [176, 146, 58],
         Season::Winter => [138, 132, 92],
     };
     let tex = shoot_texture(params.species, params.season, mean_rgb, params.seed ^ 0x5A11);
