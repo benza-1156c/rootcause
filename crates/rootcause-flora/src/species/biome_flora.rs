@@ -842,10 +842,13 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
             upper_color: [0.32, 0.28, 0.22],
             transition_start: 0.2,
             transition_end: 0.8,
-            root_flute_amp: 0.16,
-            root_flute_lobes: 5.0,
-            ring_ridge_amp: 0.10,
-            ring_ridge_freq: 14.0,
+            // whole-trunk vertical fibrous furrows (lobes >= 10 triggers
+            // flute_whole in tube.rs) + subtle transverse cracks; the old
+            // 0.10/14 ring ridge read as a beaded tube
+            root_flute_amp: 0.12,
+            root_flute_lobes: 12.0,
+            ring_ridge_amp: 0.025,
+            ring_ridge_freq: 26.0,
         },
         target_h,
     );
