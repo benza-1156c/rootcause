@@ -672,6 +672,15 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
         let p1 = p_mid + dir * (target_h * 0.24) + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.24, 0.48));
         let id = push_seg(&mut segments, Some(root_id), 1, p_mid, p1, target_h * 0.048, target_h * 0.036, false, 0.4);
         rosette_tips.push((id, p1, (dir * 0.5 + Vec3::Z * 0.85).normalize()));
+        // Joshua trees fork repeatedly into shaggy upward arms with a leaf
+        // rosette at every tip: add a secondary arm off each fork's midpoint.
+        let p_arm = p_mid.lerp(p1, 0.55);
+        let side = if f % 2 == 0 { 1.0 } else { -1.0 };
+        let ang2 = ang + rng.range_f32(0.6, 1.1) * side;
+        let dir2 = Vec3::new(ang2.cos(), ang2.sin(), 0.0);
+        let p2 = p_arm + dir2 * (target_h * 0.16) + Vec3::new(0.0, 0.0, target_h * rng.range_f32(0.18, 0.32));
+        let id2 = push_seg(&mut segments, Some(id), 2, p_arm, p2, target_h * 0.030, target_h * 0.022, false, 0.4);
+        rosette_tips.push((id2, p2, (dir2 * 0.5 + Vec3::Z * 0.85).normalize()));
     }
 
     let mut mesh = FloraMesh::new();
