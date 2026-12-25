@@ -783,6 +783,26 @@ fn generate_joshua_yucca(params: &TreeParams) -> GeneratedFlora {
             blade_prim.vertices.push(Vertex::new(tip + dir * spike_len, nrm, [0.5, 1.0], col1, j, wt));
             blade_prim.indices.extend_from_slice(&[base_v, base_v + 1, base_v + 2]);
         }
+        // dead-leaf skirt under each rosette (drooping brown bayonets)
+        for s in 0..8usize {
+            let theta = (s as f32 * 2.399_963) + rng.range_f32(-0.2, 0.2);
+            let elev = rng.range_f32(-1.0, -0.35);
+            let dir = Vec3::new(theta.cos() * elev.cos(), theta.sin() * elev.cos(), elev.sin()).normalize();
+            let side = dir.cross(Vec3::Z).normalize_or_zero();
+            let side = if side.length_squared() > 0.1 { side } else { Vec3::X };
+            let nrm = side.cross(dir).normalize_or_zero();
+            let sl = spike_len * 0.75;
+            let hw = sl * 0.085;
+            let base_v = blade_prim.vertices.len() as u32;
+            let j = [seg_id as u16, 0, 0, 0];
+            let wt = [1.0, 0.0, 0.0, 0.0];
+            let col0 = [0.16, 0.11, 0.06, 1.0];
+            let col1 = [0.24, 0.16, 0.09, 1.0];
+            blade_prim.vertices.push(Vertex::new(tip - side * hw, nrm, [0.0, 0.0], col0, j, wt));
+            blade_prim.vertices.push(Vertex::new(tip + side * hw, nrm, [1.0, 0.0], col0, j, wt));
+            blade_prim.vertices.push(Vertex::new(tip + dir * sl, nrm, [0.5, 1.0], col1, j, wt));
+            blade_prim.indices.extend_from_slice(&[base_v, base_v + 1, base_v + 2]);
+        }
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.4, 6.5e9, 720.0, 4.1);
