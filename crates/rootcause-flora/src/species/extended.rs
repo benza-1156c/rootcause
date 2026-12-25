@@ -818,7 +818,7 @@ fn generate_alpine_shrub(params: &TreeParams) -> GeneratedFlora {
         0.0,
     );
 
-    let stems = 7usize;
+    let stems = 10usize;
     for s in 0..stems {
         let ang = (s as f32 / stems as f32) * TAU + rng.range_f32(-0.3, 0.3);
         let dir = Vec3::new(ang.cos(), ang.sin(), 0.0);
@@ -831,6 +831,12 @@ fn generate_alpine_shrub(params: &TreeParams) -> GeneratedFlora {
         let pad = target_h * rng.range_f32(0.48, 0.68);
         tips.push((id1, p1, (dir * 0.6 + Vec3::Z * 0.8).normalize(), pad * 0.9));
         tips.push((id2, p2, (dir * 0.7 + Vec3::Z * 0.7).normalize(), pad));
+        // side twig with its own needle pad closes the krummholz cushion
+        let sgn = if s % 2 == 0 { 1.0 } else { -1.0 };
+        let side_h = Vec3::new(-dir.y * sgn, dir.x * sgn, 0.0);
+        let pside = p1.lerp(p2, 0.5) + side_h * (reach * 0.30) + Vec3::new(0.0, 0.0, target_h * 0.12);
+        let id3 = push_seg(&mut segments, Some(id2), 3, p1.lerp(p2, 0.5), pside, target_h * 0.022, target_h * 0.012, false, 0.4);
+        tips.push((id3, pside, (side_h * 0.6 + dir * 0.4 + Vec3::Z * 0.7).normalize(), pad * 0.84));
     }
 
     enforce_allometry_and_pipe_model(&mut segments, 2.5, 8.5e9, 760.0, 4.2);
